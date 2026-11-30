@@ -1,5 +1,4 @@
 import asyncio
-import json
 import os
 import re
 from datetime import datetime, timezone, timedelta
@@ -8,30 +7,30 @@ from playwright.async_api import async_playwright
 
 def get_container_ship_indicator(wave_str: str) -> str:
     """Menentukan indikator keselamatan gelombang khusus operasional kapal kontainer."""
-    numbers = [float(n) for n in re.findall(r"\d+\.?\d*", str(wave_str))]
+    numbers = [float(n.replace(",", ".")) for n in re.findall(r"\d+[.,]?\d*", str(wave_str))]
     if not numbers:
         return "⚪ Data Tidak Tersedia"
     
     max_wave = max(numbers)
     
     if max_wave <= 0.5:
-        return "🟢 AMAN (Tenang) — Operasional sandar & bongkar muat kontainer normal."
+        return "🟢 AMAN (Tenang) — Operasional sandar & bongkar muat normal."
     elif max_wave <= 1.25:
-        return "🟡 KONDUSIF (Rendah) — Aman untuk kapal kontainer, perhatikan alun saat sandar."
+        return "🟡 KONDUSIF (Rendah) — Aman untuk kontainer, perhatikan alun saat sandar."
     elif max_wave <= 2.5:
-        return "🟠 WASPADA (Sedang) — Potensi rolling pada kapal kontainer, pantau mooring & crane."
+        return "🟠 WASPADA (Sedang) — Potensi rolling pada kapal, pantau mooring & crane."
     elif max_wave <= 4.0:
-        return "🔴 BAHAYA (Tinggi) — Berisiko tinggi untuk manuver sandar & bongkar muat kontainer."
+        return "🔴 BAHAYA (Tinggi) — Berisiko tinggi untuk manuver sandar & bongkar muat."
     else:
         return "🟣 EKSTREM (Sangat Tinggi) — Tunda seluruh aktivitas pelayaran & bongkar muat."
 
-async def scrape_bmkg_p_aj_01():
+async def scrape_bmkg_mingguan_7_hari():
     target_code = "P.AJ.01"
     target_name = "Perairan Utara Manokwari"
-    captured_api_data = []
 
-    bmkg_host = ".".join(["www", "bmkg", "go", "id"])
-    url = f"https://{bmkg_host}/cuaca/maritim"
+    # Merakit URL secara aman agar tidak terpotong ekstensi browser
+    maritim_host = ".".join(["maritim", "bmkg", "go", "id"])
+    url = f"https://{maritim_host}/cuaca/mingguan"
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(
@@ -40,95 +39,137 @@ async def scrape_bmkg_p_aj_01():
         )
         context = await browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
-            viewport={"width": 1366, "height": 768},
+            viewport={"width": 1440, "height": 900},
             locale="id-ID",
             timezone_id="Asia/Jayapura"
         )
         page = await context.new_page()
 
-        # Tangkap semua respons API dari bmkg.go.id (selain wilmetos & time)
-        async def handle_response(response):
-            try:
-                if bmkg_host in response.url and "/api/" in response.url:
-                    if not any(skip in response.url for skip in ["wilmetos", "api/time"]):
-                        body = await response.json()
-                        captured_api_data.append({"url": response.url, "data": body})
-            except Exception:
-                pass
-
-        page.on("response", handle_response)
-
-        print(f"Membuka halaman: {url}")
+        print(f"Membuka halaman mingguan: {url}")
         await page.goto(url, wait_until="domcontentloaded", timeout=90000)
-        await page.wait_for_timeout(6000)
+        await page.wait_for_timeout(8000)
 
-        # Cari dan klik wilayah "Perairan Utara Manokwari" pada daftar di halaman
+        # Coba ketik "Manokwari" atau "P.AJ.01" jika ada kolom input pencarian di halaman
         try:
-            wilayah_locator = page.get_by_text(target_name, exact=False).first
-            if await wilayah_locator.count() > 0:
-                print(f"Mengklik {target_name}...")
-                await wilayah_locator.click()
-                await page.wait_for_timeout(6000)
+            search_input = page.locator("input[type='text'], input[type='search']").first
+            if await search_input.count() > 0 and await search_input.is_visible():
+                print("Mengisi kolom pencarian dengan Manokwari...")
+                await search_input.fill("Manokwari")
+                await page.wait_for_timeout(3000)
         except Exception as e:
-            print("Info klik wilayah:", e)
+            print("Info pencarian:", e)
 
-        body_text = await page.inner_text("body")
+        # Ekstrak data melalui JavaScript langsung di dalam DOM halaman (mendukung <table> maupun grid/flex)
+        extracted = await page.evaluate("""(targetCode) => {
+            const results = { headers: [], rowCells: [], rawSnippet: "" };
+            
+            // 1. Cek jika menggunakan elemen HTML <table>
+            const tables = Array.from(document.querySelectorAll('table'));
+            for (const tbl of tables) {
+                const ths = Array.from(tbl.querySelectorAll('thead th, tr:first-child th, tr:first-child td'))
+                    .map(el => el.innerText.trim()).filter(Boolean);
+                
+                const trs = Array.from(tbl.querySelectorAll('tbody tr, tr'));
+                for (const tr of trs) {
+                    const text = tr.innerText || "";
+                    if (text.toLowerCase().includes(targetCode.toLowerCase()) || text.toLowerCase().includes("utara manokwari")) {
+                        const cells = Array.from(tr.querySelectorAll('td, th')).map(td => td.innerText.trim());
+                        results.headers = ths;
+                        results.rowCells = cells;
+                        return results;
+                    }
+                }
+            }
+
+            // 2. Cek jika menggunakan elemen non-tabel (div/grid/list)
+            const bodyText = document.body.innerText || "";
+            const lines = bodyText.split('\\n').map(l => l.trim()).filter(Boolean);
+            const idx = lines.findIndex(l => l.toLowerCase().includes(targetCode.toLowerCase()) || l.toLowerCase().includes("utara manokwari"));
+            if (idx !== -1) {
+                results.rawSnippet = lines.slice(Math.max(0, idx - 10), idx + 25).join(' | ');
+            } else {
+                results.rawSnippet = lines.slice(0, 40).join(' | ');
+            }
+            return results;
+        }""", target_code)
+
         await browser.close()
 
         wit_tz = timezone(timedelta(hours=9))
         waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
 
-        # 1. Coba olah dari API JSON yang tertangkap setelah klik wilayah
-        for item in captured_api_data:
-            print("API BMKG tertangkap:", item["url"], json.dumps(item["data"])[:400])
-            raw_str = json.dumps(item["data"])
-            if target_code.lower() in raw_str.lower() or "manokwari" in raw_str.lower() or "gelombang" in raw_str.lower():
-                data_obj = item["data"]
-                records = data_obj if isinstance(data_obj, list) else data_obj.get("data", [])
-                if isinstance(records, list) and len(records) > 0:
-                    lines = [
-                        f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
-                        f"*Wilayah:* {target_name} ({target_code})",
-                        f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
-                        f"*Update:* {waktu_update}",
-                        "----------------------------------------"
-                    ]
-                    for idx, rec in enumerate(records[:7], start=1):
-                        if isinstance(rec, dict):
-                            tgl = rec.get("tanggal") or rec.get("valid_from") or rec.get("hari") or f"Hari ke-{idx}"
-                            gel = rec.get("gelombang") or rec.get("wave") or rec.get("tinggi_gelombang") or rec.get("wave_desc") or ""
-                            if gel:
-                                indikator = get_container_ship_indicator(gel)
-                                lines.append(f"📅 *{tgl}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
-                    if len(lines) > 6:
-                        lines.append("_Sumber: bmkg.go.id/cuaca/maritim_")
-                        return "\n".join(lines)
+        headers = extracted.get("headers", [])
+        row_cells = extracted.get("rowCells", [])
+        raw_snippet = extracted.get("rawSnippet", "")
 
-        # 2. Fallback: ambil langsung dari teks halaman setelah Perairan Utara Manokwari diklik
-        dom_lines = [line.strip() for line in body_text.splitlines() if line.strip()]
-        for idx, line in enumerate(dom_lines):
-            if target_name.lower() in line.lower() or target_code.lower() in line.lower():
-                snippet = dom_lines[idx:idx+35]
-                print("Cuplikan teks setelah klik:", snippet)
+        print("Headers terbaca:", headers)
+        print("Row cells terbaca:", row_cells)
+
+        daily_items = []
+
+        # Jika data ditemukan dalam bentuk baris tabel
+        if row_cells:
+            # Pisahkan kolom teks wilayah dengan kolom nilai gelombang (mengandung angka)
+            wave_cells = []
+            wave_headers = []
+            
+            for idx, cell in enumerate(row_cells):
+                if re.search(r"\d+[.,]?\d*", cell) and target_code.lower() not in cell.lower():
+                    wave_cells.append(cell.replace("\n", " "))
+                    if idx < len(headers):
+                        wave_headers.append(headers[idx])
+                    else:
+                        wave_headers.append(f"Hari ke-{len(wave_cells)}")
+
+            # Jika jumlah header tanggal cocok dari belakang
+            date_headers = [h for h in headers if re.search(r"\d", h) or any(b in h.lower() for b in ["sen", "sel", "rab", "kam", "jum", "sab", "min", "hari", "day", "jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"])]
+            
+            for i in range(min(7, len(wave_cells))):
+                if len(date_headers) >= len(wave_cells):
+                    tgl_label = date_headers[i]
+                elif i < len(wave_headers):
+                    tgl_label = wave_headers[i]
+                else:
+                    tgl_obj = datetime.now(wit_tz) + timedelta(days=i)
+                    tgl_label = tgl_obj.strftime("%d %b %Y")
                 
-                # Cari pola rentang gelombang (misal: "0.5 - 1.25 m" atau "1.25 - 2.50")
-                wave_entries = [s for s in snippet if re.search(r"\d+\.?\d*\s*-\s*\d+\.?\d*", s)]
-                if wave_entries:
-                    lines = [
-                        f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
-                        f"*Wilayah:* {target_name} ({target_code})",
-                        f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
-                        f"*Update:* {waktu_update}",
-                        "----------------------------------------"
-                    ]
-                    for h_idx, gel in enumerate(wave_entries[:7], start=1):
-                        indikator = get_container_ship_indicator(gel)
-                        lines.append(f"📅 *Hari ke-{h_idx}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
-                    lines.append("_Sumber: bmkg.go.id/cuaca/maritim_")
-                    return "\n".join(lines)
+                rng = wave_cells[i]
+                ind = get_container_ship_indicator(rng)
+                daily_items.append((tgl_label, rng, ind))
 
-        print("Semua API yang tertangkap:", [x["url"] for x in captured_api_data])
-        return None
+        # Fallback jika berbentuk teks non-tabel
+        if not daily_items and raw_snippet:
+            print("Cuplikan DOM non-tabel:", raw_snippet)
+            parts = [p.strip() for p in raw_snippet.split("|")]
+            start_i = next((i for i, p in enumerate(parts) if target_code.lower() in p.lower() or "utara manokwari" in p.lower()), -1)
+            if start_i != -1:
+                after_parts = parts[start_i + 1:start_i + 15]
+                waves = [p for p in after_parts if re.search(r"\d+[.,]?\d*\s*-\s*\d+[.,]?\d*", p)]
+                for i, rng in enumerate(waves[:7]):
+                    tgl_obj = datetime.now(wit_tz) + timedelta(days=i)
+                    tgl_label = tgl_obj.strftime("%d %b %Y")
+                    ind = get_container_ship_indicator(rng)
+                    daily_items.append((tgl_label, rng, ind))
+
+        if not daily_items:
+            print("DIAGNOSA HALAMAN MINGGUAN:", raw_snippet[:700])
+            return None
+
+        lines = [
+            f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
+            f"*Wilayah:* {target_name} ({target_code})",
+            f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
+            f"*Update:* {waktu_update}",
+            "----------------------------------------"
+        ]
+
+        for tgl, rng, ind in daily_items:
+            lines.append(f"📅 *{tgl}*")
+            lines.append(f"   • Range Gelombang: *{rng}*")
+            lines.append(f"   • Indikator: {ind}\n")
+
+        lines.append(f"_Sumber: {maritim_host}/cuaca/mingguan_")
+        return "\n".join(lines)
 
 def send_whatsapp_fonnte(message: str):
     token = os.environ.get("FONNTE_TOKEN")
@@ -137,10 +178,8 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
-    # Merakit URL Fonnte secara terpisah agar aman dari ekstensi browser
     fonnte_host = ".".join(["api", "fonnte", "com"])
     fonnte_endpoint = f"https://{fonnte_host}/send"
-    print("Mengirim ke endpoint:", fonnte_endpoint)
 
     response = requests.post(
         fonnte_endpoint,
@@ -155,13 +194,13 @@ def send_whatsapp_fonnte(message: str):
     print("Status Fonnte:", response.status_code, response.text)
 
 async def main():
-    report = await scrape_bmkg_p_aj_01()
+    report = await scrape_bmkg_mingguan_7_hari()
     if report:
-        print("Data berhasil diambil, mengirim ke WhatsApp...")
+        print("\n--- PREVIEW PESAN 7 HARI ---\n" + report)
         send_whatsapp_fonnte(report)
     else:
-        print("Data belum berhasil diekstrak, mengirim notifikasi tes ke WA...")
-        send_whatsapp_fonnte("⚠️ Koneksi Fonnte Berhasil! Cek log GitHub Actions untuk detail struktur API gelombang P.AJ.01.")
+        print("Data 7 hari belum berhasil diekstrak, cek log diagnosa.")
+        send_whatsapp_fonnte("⚠️ Halaman mingguan BMKG terbuka, namun struktur tabel P.AJ.01 membutuhkan penyesuaian selector. Cek log GitHub Actions.")
 
 if __name__ == "__main__":
     asyncio.run(main())
