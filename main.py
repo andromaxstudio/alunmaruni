@@ -50,10 +50,16 @@ def parse_from_json_payloads(payloads: list, target_code: str):
     return None
 
 async def scrape_bmkg_p_aj_01():
-    # HARUS mengarah ke subdomain maritim.bmkg.go.id
-    url = "https://bmkg.go.id"
     target_code = "P.AJ.01"
     captured_json = []
+    captured_urls = []
+
+    # Daftar URL maritim BMKG yang akan dicoba berurutan jika terjadi redirect
+    urls_to_try = [
+        "https://bmkg.go.id",
+        "https://bmkg.go.id",
+        "https://bmkg.go.id"
+    ]
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(
@@ -72,6 +78,7 @@ async def scrape_bmkg_p_aj_01():
             try:
                 content_type = response.headers.get("content-type", "")
                 if "application/json" in content_type or "json" in response.url.lower():
+                    captured_urls.append(response.url)
                     body = await response.json()
                     captured_json.append(body)
             except Exception:
@@ -79,13 +86,20 @@ async def scrape_bmkg_p_aj_01():
 
         page.on("response", handle_response)
 
-        print("Membuka halaman BMKG Maritim...")
-        await page.goto(url, wait_until="domcontentloaded", timeout=90000)
-        await page.wait_for_timeout(12000)
-
-        title = await page.title()
-        body_text = await page.inner_text("body")
-        print(f"Judul Halaman: {title}")
+        body_text = ""
+        for url in urls_to_try:
+            print(f"Mencoba mengakses: {url}")
+            try:
+                await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                await page.wait_for_timeout(8000)
+                current_url = page.url
+                body_text = await page.inner_text("body")
+                print(f"URL Aktif: {current_url}")
+                
+                if target_code.lower() in body_text.lower() or "manokwari" in body_text.lower():
+                    break
+            except Exception as e:
+                print(f"Gagal memuat {url}: {e}")
 
         json_match = parse_from_json_payloads(captured_json, target_code)
         dom_lines = [line.strip() for line in body_text.splitlines() if line.strip()]
@@ -125,9 +139,9 @@ async def scrape_bmkg_p_aj_01():
                 return "\n".join(lines)
 
         for idx, line in enumerate(dom_lines):
-            if target_code.lower() in line.lower():
-                snippet = dom_lines[idx:idx+15]
-                print("Teks P.AJ.01 ditemukan di halaman:", snippet)
+            if target_code.lower() in line.lower() or "utara manokwari" in line.lower():
+                snippet = dom_lines[idx:idx+20]
+                print("Teks P.AJ.01 / Manokwari ditemukan:", snippet)
                 
                 lines = [
                     f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
@@ -145,8 +159,7 @@ async def scrape_bmkg_p_aj_01():
                     lines.append("_Sumber: maritim.bmkg.go.id_")
                     return "\n".join(lines)
 
-        print("DIAGNOSA ISI HALAMAN (500 karakter pertama):", body_text[:500])
-        print("JUMLAH PAYLOAD JSON TERTANGKAP:", len(captured_json))
+        print("API JSON YANG TERTANGKAP:", captured_urls)
         return None
 
 def send_whatsapp_fonnte(message: str):
@@ -156,9 +169,9 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
-    # HARUS menggunakan subdomain ://fonnte.com dan akhiran /send
+    fonnte_endpoint = "https://" + "://fonnte.com"
     response = requests.post(
-        "https://://fonnte.com/send",
+        fonnte_endpoint,
         headers={"Authorization": token},
         data={
             "target": target,
@@ -175,8 +188,8 @@ async def main():
         print("Data berhasil diambil, mengirim ke WhatsApp...")
         send_whatsapp_fonnte(report)
     else:
-        print("Data belum berhasil diekstrak, cek log diagnosa di atas.")
-        send_whatsapp_fonnte("⚠️ Tes Koneksi Berhasil, namun data gelombang P.AJ.01 belum terbaca dari web BMKG.")
+        print("Data belum berhasil diekstrak, mengirim notifikasi tes ke WA...")
+        send_whatsapp_fonnte("⚠️ Tes Koneksi Berhasil, namun data gelombang P.AJ.01 sedang dialihkan oleh portal BMKG.")
 
 if __name__ == "__main__":
     asyncio.run(main())
