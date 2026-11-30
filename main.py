@@ -1,22 +1,8 @@
-import asyncio
+import json
 import os
 import re
 from datetime import datetime, timezone, timedelta
 import requests
-from playwright.async_api import async_playwright
-
-try:
-    from playwright_stealth import Stealth
-    async def apply_stealth(page):
-        await Stealth().apply_stealth_async(page)
-except ImportError:
-    try:
-        from playwright_stealth import stealth_async
-        async def apply_stealth(page):
-            await stealth_async(page)
-    except ImportError:
-        async def apply_stealth(page):
-            pass
 
 def get_container_ship_indicator(wave_str: str) -> str:
     """Menentukan indikator keselamatan gelombang khusus operasional kapal kontainer."""
@@ -37,110 +23,66 @@ def get_container_ship_indicator(wave_str: str) -> str:
     else:
         return "🟣 EKSTREM (Sangat Tinggi) — Tunda seluruh aktivitas pelayaran & bongkar muat."
 
-async def scrape_bmkg_mingguan_p_aj_01():
+def fetch_open_bmkg_maritim():
     target_code = "P.AJ.01"
     target_name = "Perairan Utara Manokwari"
+    
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*"
+    }
 
-    maritim_host = ".".join(["maritim", "bmkg", "go", "id"])
-    url = f"https://{maritim_host}/cuaca/mingguan"
+    # Daftar endpoint JSON terbuka BMKG Maritim yang sering bebas Cloudflare
+    peta_host = ".".join(["peta-maritim", "bmkg", "go", "id"])
+    api_host = ".".join(["api", "bmkg", "go", "id"])
+    
+    candidate_urls = [
+        f"https://{peta_host}/public_api/perairan/{target_code}.json",
+        f"https://{peta_host}/public_api/perairan/{target_code}%20-%20Perairan%20Utara%20Manokwari.json",
+        f"https://{peta_host}/public_api/overview/gelombang.json",
+        f"https://{api_host}/publik/prakiraan-cuaca?adm4=92.02.01.1001"
+    ]
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=False,
-            args=[
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-blink-features=AutomationControlled",
-                "--window-size=1366,768"
-            ]
-        )
-        context = await browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            viewport={"width": 1366, "height": 768},
-            locale="id-ID",
-            timezone_id="Asia/Jayapura"
-        )
-        page = await context.new_page()
-        await apply_stealth(page)
-
-        print(f"Membuka halaman mingguan: {url}")
-        await page.goto(url, wait_until="domcontentloaded", timeout=90000)
-
-        # Tunggu hingga verifikasi Cloudflare selesai (maksimal 25 detik)
-        for attempt in range(5):
-            await page.wait_for_timeout(5000)
-            title = await page.title()
-            body_preview = await page.inner_text("body")
-            print(f"Cek ke-{attempt+1} | Judul: {title}")
-            if "verifikasi keamanan" not in body_preview.lower() and "just a moment" not in title.lower():
-                break
-
-        # Cari P.AJ.01 atau Manokwari di kotak pencarian jika ada
+    for url in candidate_urls:
         try:
-            search_box = page.locator("input[type='text'], input[type='search']").first
-            if await search_box.count() > 0 and await search_box.is_visible():
-                await search_box.fill("Manokwari")
-                await page.wait_for_timeout(2000)
-        except Exception:
-            pass
+            print(f"Menguji endpoint: {url}")
+            resp = requests.get(url, headers=headers, timeout=20)
+            print(f"Status HTTP: {resp.status_code}")
+            if resp.status_code == 200 and resp.text.strip().startswith("{"):
+                data = resp.json()
+                print("Respons JSON ditemukan:", json.dumps(data)[:600])
+                
+                # Cek struktur public_api/perairan BMKG
+                if "data" in data and isinstance(data["data"], list):
+                    wit_tz = timezone(timedelta(hours=9))
+                    waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
+                    
+                    lines = [
+                        f"*🌊 PRAKIRAAN GELOMBANG MARITIM BMKG*",
+                        f"*Wilayah:* {target_name} ({target_code})",
+                        f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
+                        f"*Update:* {waktu_update}",
+                        "----------------------------------------"
+                    ]
+                    
+                    for idx, item in enumerate(data["data"][:7], start=1):
+                        tgl = item.get("valid_from") or item.get("time_desc") or f"Hari ke-{idx}"
+                        gel = item.get("wave_desc") or item.get("wave_cat") or ""
+                        angin = f"{item.get('wind_speed_min', '')}-{item.get('wind_speed_max', '')} kt ({item.get('wind_from', '')})"
+                        if gel:
+                            ind = get_container_ship_indicator(gel)
+                            lines.append(f"📅 *{tgl}*")
+                            lines.append(f"   • Gelombang: *{gel}*")
+                            lines.append(f"   • Angin: {angin}")
+                            lines.append(f"   • Indikator: {ind}\n")
+                            
+                    if len(lines) > 6:
+                        lines.append(f"_Sumber: {peta_host}_")
+                        return "\n".join(lines)
+        except Exception as e:
+            print(f"Error akses {url}: {e}")
 
-        # Ekstrak seluruh kolom tabel 7 hari untuk P.AJ.01
-        table_data = await page.evaluate("""(targetCode) => {
-            const tables = Array.from(document.querySelectorAll('table'));
-            for (const tbl of tables) {
-                const headers = Array.from(tbl.querySelectorAll('thead th, tr:first-child th'))
-                    .map(th => th.innerText.trim());
-                const rows = Array.from(tbl.querySelectorAll('tbody tr, tr'));
-                for (const tr of rows) {
-                    if ((tr.innerText || '').toLowerCase().includes(targetCode.toLowerCase()) || 
-                        (tr.innerText || '').toLowerCase().includes('utara manokwari')) {
-                        const cells = Array.from(tr.querySelectorAll('td, th')).map(td => td.innerText.trim());
-                        return { headers, cells };
-                    }
-                }
-            }
-            return { headers: [], cells: [], bodyText: document.body.innerText.slice(0, 800) };
-        }""", target_code)
-
-        await browser.close()
-
-        headers = table_data.get("headers", [])
-        cells = table_data.get("cells", [])
-        print("Headers:", headers)
-        print("Cells:", cells)
-
-        if not cells:
-            print("Diagnosa isi halaman:", table_data.get("bodyText", ""))
-            return None
-
-        wit_tz = timezone(timedelta(hours=9))
-        waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
-
-        wave_values = [c.replace("\n", " ") for c in cells if re.search(r"\d+[.,]?\d*", c) and target_code.lower() not in c.lower()]
-        date_headers = [h for h in headers if re.search(r"\d", h)]
-
-        lines = [
-            f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
-            f"*Wilayah:* {target_name} ({target_code})",
-            f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
-            f"*Update:* {waktu_update}",
-            "----------------------------------------"
-        ]
-
-        for i in range(min(7, len(wave_values))):
-            if i < len(date_headers):
-                tgl_str = date_headers[i]
-            else:
-                tgl_str = (datetime.now(wit_tz) + timedelta(days=i)).strftime("%d %B %Y")
-            
-            rng = wave_values[i]
-            ind = get_container_ship_indicator(rng)
-            lines.append(f"📅 *{tgl_str}*")
-            lines.append(f"   • Tinggi Gelombang: *{rng} m*")
-            lines.append(f"   • Indikator: {ind}\n")
-
-        lines.append(f"_Sumber: {maritim_host}/cuaca/mingguan_")
-        return "\n".join(lines)
+    return None
 
 def send_whatsapp_fonnte(message: str):
     token = os.environ.get("FONNTE_TOKEN")
@@ -164,13 +106,13 @@ def send_whatsapp_fonnte(message: str):
     )
     print("Status Fonnte:", response.status_code, response.text)
 
-async def main():
-    report = await scrape_bmkg_mingguan_p_aj_01()
+def main():
+    report = fetch_open_bmkg_maritim()
     if report:
-        print("\n--- PREVIEW PESAN 7 HARI ---\n" + report)
+        print("\n--- PREVIEW PESAN ---\n" + report)
         send_whatsapp_fonnte(report)
     else:
-        send_whatsapp_fonnte("⚠️ Cloudflare di maritim.bmkg.go.id masih memblokir akses IP GitHub Actions.")
+        send_whatsapp_fonnte("⚠️ Endpoint publik BMKG belum merespons data 7 hari dari IP luar negeri. Disarankan menjalankan skrip dari PC/Server lokal Indonesia.")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
