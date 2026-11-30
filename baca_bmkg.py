@@ -35,7 +35,6 @@ LEGENDA_WARNA = {
 def potong_kotak_peta_berwarna(img_rgb):
   h_full, w_full, _ = img_rgb.shape
 
-  # Abaikan 15% bagian paling atas (header halaman)
   batas_atas = int(h_full * 0.15)
   area_pencarian = img_rgb[batas_atas:, :, :]
 
@@ -43,33 +42,46 @@ def potong_kotak_peta_berwarna(img_rgb):
   g = area_pencarian[:, :, 1].astype(int)
   b = area_pencarian[:, :, 2].astype(int)
 
-  # Deteksi piksel berwarna laut (biru, hijau toska, kuning, oranye)
+  # Deteksi piksel berwarna laut
   warna_laut = ((b - r > 30) | (g - r > 30) | (r - b > 40)) & (
       (r + g + b) > 130
   )
 
-  # Peta Indonesia memiliki lebar warna laut minimal 35% dari lebar halaman
   kepadatan_baris = np.mean(warna_laut, axis=1)
-  baris_peta = np.flatnonzero(kepadatan_baris > 0.35)
+  baris_valid = kepadatan_baris > 0.35
 
-  if len(baris_peta) < 80:
+  # Cari blok vertikal kontinu terpanjang (yaitu kotak peta, mengabaikan footer di bawah)
+  indeks_y = np.flatnonzero(baris_valid)
+  if len(indeks_y) < 80:
     return None
 
-  y1 = int(baris_peta.min()) + batas_atas
-  y2 = int(baris_peta.max()) + batas_atas
+  # Pisahkan blok jika ada jeda baris putih lebih dari 15 piksel
+  jeda = np.flatnonzero(np.diff(indeks_y) > 15)
+  awal_blok = 0
+  blok_terbesar = (0, 0)
 
-  # Batas kiri dan kanan peta menggunakan tepi luar laut (minimal 10% tinggi peta berwarna)
-  kepadatan_kolom = np.mean(
-      warna_laut[baris_peta.min() : baris_peta.max(), :], axis=0
-  )
-  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.10)
+  for idx_jeda in list(jeda) + [len(indeks_y) - 1]:
+    y_mulai = indeks_y[awal_blok]
+    y_selesai = indeks_y[idx_jeda]
+    if (y_selesai - y_mulai) > (blok_terbesar[1] - blok_terbesar[0]):
+      blok_terbesar = (y_mulai, y_selesai)
+    awal_blok = idx_jeda + 1
+
+  y1_rel, y2_rel = blok_terbesar
+  if (y2_rel - y1_rel) < 80:
+    return None
+
+  y1 = int(y1_rel) + batas_atas
+  y2 = int(y2_rel) + batas_atas
+
+  kepadatan_kolom = np.mean(warna_laut[y1_rel:y2_rel, :], axis=0)
+  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.15)
 
   if len(kolom_peta) < 100:
     return None
 
   x1, x2 = int(kolom_peta.min()), int(kolom_peta.max())
   return img_rgb[y1:y2, x1:x2]
-
 
 def klasifikasi_warna_area(img_crop, rx, ry):
   h, w, _ = img_crop.shape
