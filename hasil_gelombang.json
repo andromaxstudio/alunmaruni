@@ -1,5 +1,5 @@
 {
-  "updated_at_wit": "2026-12-01T01:40:50.312327+09:00",
+  "updated_at_wit": "2026-12-01T01:43:29.450149+09:00",
   "sumber": "https://bmkg.go.id",
   "total_hari": 4,
   "data": [
@@ -143,11 +143,11 @@
         },
         "Perairan_Sorong_RajaAmpat": {
           "rgb": [
-            187,
-            187,
+            255,
+            255,
             255
           ],
-          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
         },
         "Perairan_Fakfak_Kaimana": {
           "rgb": [
