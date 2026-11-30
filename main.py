@@ -50,7 +50,7 @@ def parse_from_json_payloads(payloads: list, target_code: str):
     return None
 
 async def scrape_bmkg_p_aj_01():
-    # PERBAIKAN 1: Mengarah langsung ke halaman prakiraan mingguan BMKG Maritim
+    # HARUS mengarah ke subdomain maritim.bmkg.go.id
     url = "https://bmkg.go.id"
     target_code = "P.AJ.01"
     captured_json = []
@@ -156,9 +156,9 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
-    # PERBAIKAN 2: Menggunakan endpoint resmi API Fonnte
+    # HARUS menggunakan subdomain ://fonnte.com dan akhiran /send
     response = requests.post(
-        "https://fonnte.com",
+        "https://://fonnte.com/send",
         headers={"Authorization": token},
         data={
             "target": target,
