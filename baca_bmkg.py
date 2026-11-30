@@ -35,15 +35,15 @@ LEGENDA_WARNA = {
 def potong_kotak_peta_berwarna(img_rgb):
   h_full, w_full, _ = img_rgb.shape
 
-  # Abaikan 25% bagian atas halaman (tempat logo & judul BMKG berada)
-  batas_atas_header = int(h_full * 0.25)
-  area_pencarian = img_rgb[batas_atas_header:, :, :]
+  # Abaikan 15% bagian paling atas (header halaman)
+  batas_atas = int(h_full * 0.15)
+  area_pencarian = img_rgb[batas_atas:, :, :]
 
   r = area_pencarian[:, :, 0].astype(int)
   g = area_pencarian[:, :, 1].astype(int)
   b = area_pencarian[:, :, 2].astype(int)
 
-  # Deteksi piksel warna laut (biru, hijau toska, kuning, oranye)
+  # Deteksi piksel berwarna laut (biru, hijau toska, kuning, oranye)
   warna_laut = ((b - r > 30) | (g - r > 30) | (r - b > 40)) & (
       (r + g + b) > 130
   )
@@ -55,18 +55,20 @@ def potong_kotak_peta_berwarna(img_rgb):
   if len(baris_peta) < 80:
     return None
 
-  y1 = int(baris_peta.min()) + batas_atas_header
-  y2 = int(baris_peta.max()) + batas_atas_header
+  y1 = int(baris_peta.min()) + batas_atas
+  y2 = int(baris_peta.max()) + batas_atas
 
-  kepadatan_kolom = np.mean(warna_laut[baris_peta.min() : baris_peta.max(), :], axis=0)
-  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.15)
+  # Batas kiri dan kanan peta menggunakan tepi luar laut (minimal 10% tinggi peta berwarna)
+  kepadatan_kolom = np.mean(
+      warna_laut[baris_peta.min() : baris_peta.max(), :], axis=0
+  )
+  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.10)
 
   if len(kolom_peta) < 100:
     return None
 
   x1, x2 = int(kolom_peta.min()), int(kolom_peta.max())
   return img_rgb[y1:y2, x1:x2]
-
 
 
 def klasifikasi_warna_area(img_crop, rx, ry):
@@ -110,7 +112,8 @@ def main():
   xmin_rel, ymin_rel, xmax_rel, ymax_rel = CROP_PAPUA_BARAT
   hari_ke = 0
 
-  for page_num in range(len(doc)):
+  # Mulai dari indeks 1 (halaman 2) untuk melewati halaman sampul berlogo BMKG
+  for page_num in range(1, len(doc)):
     page = doc[page_num]
     pix = page.get_pixmap(dpi=200)
     img_array = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
