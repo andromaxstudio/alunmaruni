@@ -1,4 +1,5 @@
 import datetime
+import glob
 import io
 import json
 import os
@@ -12,6 +13,7 @@ URL_PDF = (
 )
 
 # Koordinat relatif Kepala Burung Papua Barat di DALAM gambar peta gelombang asli
+# Format: (xmin, ymin, xmax, ymax) dalam rentang 0.0 s/d 1.0
 CROP_PAPUA_BARAT = (0.76, 0.35, 0.91, 0.55)
 
 # Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (rx, ry)
@@ -22,6 +24,7 @@ TITIK_PERAIRAN = {
     "Perairan_Fakfak_Kaimana": (0.35, 0.85),
 }
 
+# Referensi warna RGB legenda BMKG
 LEGENDA_WARNA = {
     "Tenang (0.1 - 0.5 m)": (30, 110, 235),
     "Rendah (0.5 - 1.25 m)": (45, 225, 175),
@@ -42,6 +45,7 @@ def klasifikasi_warna_area(img_crop, rx, ry):
   piksel_laut = []
   for r, g, b in area:
     rata = (int(r) + int(g) + int(b)) / 3
+    # Abaikan piksel gelap (garis pantai/panah hitam) dan abu-abu daratan
     if rata > 60 and not (
         abs(int(r) - int(g)) < 15 and abs(int(g) - int(b)) < 15 and rata < 170
     ):
@@ -66,7 +70,7 @@ def ekstrak_semua_peta_dari_pdf(doc):
 
   for page in doc:
     for img_info in page.get_images(full=True):
-      xref = img_info[0]
+      xref = img_info
       if xref in xref_sudah_diproses:
         continue
       xref_sudah_diproses.add(xref)
@@ -79,7 +83,7 @@ def ekstrak_semua_peta_dari_pdf(doc):
         pil_img = Image.open(io.BytesIO(base_image["image"])).convert("RGB")
         arr = np.array(pil_img)
 
-        # Pastikan gambar memiliki banyak piksel berwarna (biru/hijau laut)
+        # Pastikan gambar memiliki banyak piksel berwarna biru/hijau laut
         biru_atau_hijau = np.sum(
             (arr[:, :, 1] > 100) | (arr[:, :, 2] > 120)
         ) / (w * h)
@@ -90,7 +94,11 @@ def ekstrak_semua_peta_dari_pdf(doc):
 
 
 def main():
+  # Siapkan folder & bersihkan file PNG lama agar tidak menumpuk
   os.makedirs("peta_papua_barat", exist_ok=True)
+  for file_lama in glob.glob("peta_papua_barat/*.png"):
+    os.remove(file_lama)
+
   response = requests.get(URL_PDF, timeout=30)
   response.raise_for_status()
 
@@ -102,10 +110,6 @@ def main():
   xmin_rel, ymin_rel, xmax_rel, ymax_rel = CROP_PAPUA_BARAT
 
   for idx, peta_utama in enumerate(daftar_peta, start=1):
-    # Simpan 1 gambar peta asli penuh untuk verifikasi
-    if idx == 1:
-      Image.fromarray(peta_utama).save("peta_papua_barat/referensi_penuh.png")
-
     ph, pw, _ = peta_utama.shape
     x1 = int(xmin_rel * pw)
     y1 = int(ymin_rel * ph)
@@ -117,7 +121,7 @@ def main():
     Image.fromarray(img_crop).save(nama_file_gambar)
 
     data_hari = {
-        "urutan_peta": idx,
+        "hari_ke": idx,
         "gambar_crop": nama_file_gambar,
         "perairan": {},
     }
@@ -136,13 +140,13 @@ def main():
           datetime.timezone(datetime.timedelta(hours=9))
       ).isoformat(),
       "sumber": URL_PDF,
-      "total_peta": len(daftar_peta),
+      "total_hari": len(daftar_peta),
       "data": hasil_prakiraan,
   }
 
   with open("hasil_gelombang.json", "w", encoding="utf-8") as f:
     json.dump(output, f, indent=2, ensure_ascii=False)
-  print("Selesai! Ekstraksi peta dan analisis warna berhasil disimpan.")
+  print("Selesai! Gambar crop bersih dan hasil_gelombang.json diperbarui.")
 
 
 if __name__ == "__main__":
