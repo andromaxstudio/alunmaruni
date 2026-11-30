@@ -10,7 +10,7 @@ URL_PDF = (
     "https://bmkg.go.id"
 )
 
-# Area crop khusus wilayah Kepala Burung Papua Barat (rasio xmin, ymin, xmax, ymax)
+# Area crop khusus wilayah Kepala Burung Papua Barat (xmin, ymin, xmax, ymax)
 CROP_PAPUA_BARAT = (0.78, 0.36, 0.90, 0.49)
 
 # Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (0.0 s/d 1.0)
@@ -23,12 +23,12 @@ TITIK_PERAIRAN = {
 
 # Referensi warna RGB legenda BMKG
 LEGENDA_WARNA = {
-    "Tenang (0.1 - 0.5 m)": np.array(),  # Biru tua/sedang
-    "Rendah (0.5 - 1.25 m)": np.array(),  # Hijau toska/muda
-    "Sedang (1.25 - 2.5 m)": np.array(),  # Kuning
-    "Tinggi (2.5 - 4.0 m)": np.array(),  # Oranye
-    "Sangat Tinggi (4.0 - 6.0 m)": np.array(),  # Merah
-    "Ekstrem (> 6.0 m)": np.array(),  # Ungu
+    "Tenang (0.1 - 0.5 m)": np.array([20, 110, 230]),  # Biru
+    "Rendah (0.5 - 1.25 m)": np.array([20, 235, 175]),  # Hijau toska
+    "Sedang (1.25 - 2.5 m)": np.array([250, 230, 30]),  # Kuning
+    "Tinggi (2.5 - 4.0 m)": np.array([250, 140, 20]),  # Oranye
+    "Sangat Tinggi (4.0 - 6.0 m)": np.array([235, 35, 35]),  # Merah
+    "Ekstrem (> 6.0 m)": np.array([180, 30, 200]),  # Ungu
 }
 
 
@@ -44,7 +44,8 @@ def klasifikasi_warna_area(img_crop, rx, ry):
   piksel_laut = [
       p
       for p in area
-      if np.mean(p) > 60 and not (abs(int(p) - int(p)) < 15 and p < 160)
+      if np.mean(p) > 60
+      and not (abs(int(p[0]) - int(p[2])) < 15 and int(p[0]) < 160)
   ]
   rgb_rata = np.median(piksel_laut if piksel_laut else area, axis=0)
 
@@ -69,7 +70,6 @@ def main():
 
   for page_num in range(1, len(doc)):
     page = doc[page_num]
-    # Gunakan DPI 250 agar hasil potongan wilayah Papua Barat tajam
     pix = page.get_pixmap(dpi=250)
     img_array = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
         pix.h, pix.w, pix.n
@@ -77,10 +77,10 @@ def main():
     img_rgb = img_array[:, :, :3] if pix.n == 4 else img_array
 
     # Hitung batas piksel untuk crop wilayah Kepala Burung Papua Barat
-    x1 = int(CROP_PAPUA_BARAT * pix.w)
-    y1 = int(CROP_PAPUA_BARAT * pix.h)
-    x2 = int(CROP_PAPUA_BARAT * pix.w)
-    y2 = int(CROP_PAPUA_BARAT * pix.h)
+    x1 = int(CROP_PAPUA_BARAT[0] * pix.w)
+    y1 = int(CROP_PAPUA_BARAT[1] * pix.h)
+    x2 = int(CROP_PAPUA_BARAT[2] * pix.w)
+    y2 = int(CROP_PAPUA_BARAT[3] * pix.h)
 
     img_crop = img_rgb[y1:y2, x1:x2]
 
