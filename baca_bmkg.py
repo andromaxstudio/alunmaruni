@@ -1,43 +1,66 @@
 import datetime
 import json
+import os
 import numpy as np
-import pymupdf  # Pengganti import fitz agar bebas FutureWarning
+from PIL import Image
+import pymupdf
 import requests
 
 URL_PDF = (
     "https://bmkg.go.id"
 )
 
-# Gunakan rasio koordinat (0.0 s/d 1.0) dari lebar (x) dan tinggi (y) gambar
-# Angka di bawah sudah disesuaikan untuk ukuran peta BMKG
-TITIK_PERAIRAN_RASIO = {
-    "Perairan_Manokwari": (0.835, 0.440),
-    "Laut_Natuna_Utara": (0.280, 0.340),
-    "Selat_Sunda": (0.290, 0.580),
+# Area crop khusus wilayah Kepala Burung Papua Barat (rasio xmin, ymin, xmax, ymax)
+CROP_PAPUA_BARAT = (0.78, 0.36, 0.90, 0.49)
+
+# Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (0.0 s/d 1.0)
+TITIK_PERAIRAN = {
+    "Perairan_Utara_Manokwari": (0.75, 0.25),
+    "Teluk_Cenderawasih_Manokwari": (0.88, 0.55),
+    "Perairan_Sorong_RajaAmpat": (0.18, 0.35),
+    "Perairan_Fakfak_Kaimana": (0.35, 0.85),
 }
 
+# Referensi warna RGB legenda BMKG
 LEGENDA_WARNA = {
-    "Tenang (0.1 - 0.5 m)": np.array([152, 230, 0]),
-    "Rendah (0.5 - 1.25 m)": np.array([0, 197, 255]),
-    "Sedang (1.25 - 2.5 m)": np.array([255, 255, 0]),
-    "Tinggi (2.5 - 4.0 m)": np.array([255, 170, 0]),
-    "Sangat Tinggi (4.0 - 6.0 m)": np.array([255, 0, 0]),
-    "Ekstrem (> 6.0 m)": np.array([169, 0, 230]),
+    "Tenang (0.1 - 0.5 m)": np.array(),  # Biru tua/sedang
+    "Rendah (0.5 - 1.25 m)": np.array(),  # Hijau toska/muda
+    "Sedang (1.25 - 2.5 m)": np.array(),  # Kuning
+    "Tinggi (2.5 - 4.0 m)": np.array(),  # Oranye
+    "Sangat Tinggi (4.0 - 6.0 m)": np.array(),  # Merah
+    "Ekstrem (> 6.0 m)": np.array(),  # Ungu
 }
 
 
-def klasifikasi_warna(rgb_piksel):
+def klasifikasi_warna_area(img_crop, rx, ry):
+  h, w, _ = img_crop.shape
+  cx = min(max(int(rx * w), 2), w - 3)
+  cy = min(max(int(ry * h), 2), h - 3)
+
+  # Ambil area kotak 5x5 piksel di sekitar titik agar tidak terkena garis panah hitam
+  area = img_crop[cy - 2 : cy + 3, cx - 2 : cx + 3].reshape(-1, 3)
+
+  # Abaikan piksel gelap (garis pantai/panah hitam) dan abu-abu daratan
+  piksel_laut = [
+      p
+      for p in area
+      if np.mean(p) > 60 and not (abs(int(p) - int(p)) < 15 and p < 160)
+  ]
+  rgb_rata = np.median(piksel_laut if piksel_laut else area, axis=0)
+
   jarak_terdekat = float("inf")
   kategori_terpilih = "Tidak Diketahui"
   for kategori, rgb_ref in LEGENDA_WARNA.items():
-    jarak = np.linalg.norm(rgb_piksel - rgb_ref)
+    jarak = np.linalg.norm(rgb_rata - rgb_ref)
     if jarak < jarak_terdekat:
       jarak_terdekat = jarak
       kategori_terpilih = kategori
-  return kategori_terpilih
+
+  return rgb_rata.astype(int).tolist(), kategori_terpilih
 
 
 def main():
+  os.makedirs("peta_papua_barat", exist_ok=True)
   response = requests.get(URL_PDF, timeout=30)
   response.raise_for_status()
 
@@ -46,47 +69,51 @@ def main():
 
   for page_num in range(1, len(doc)):
     page = doc[page_num]
-    pix = page.get_pixmap(dpi=150)
+    # Gunakan DPI 250 agar hasil potongan wilayah Papua Barat tajam
+    pix = page.get_pixmap(dpi=250)
     img_array = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
         pix.h, pix.w, pix.n
     )
     img_rgb = img_array[:, :, :3] if pix.n == 4 else img_array
 
-    # Simpan gambar halaman 2 sekali saja untuk bahan pengecekan titik koordinat
-    if page_num == 1:
-      pix.save("cek_peta_halaman2.png")
+    # Hitung batas piksel untuk crop wilayah Kepala Burung Papua Barat
+    x1 = int(CROP_PAPUA_BARAT * pix.w)
+    y1 = int(CROP_PAPUA_BARAT * pix.h)
+    x2 = int(CROP_PAPUA_BARAT * pix.w)
+    y2 = int(CROP_PAPUA_BARAT * pix.h)
+
+    img_crop = img_rgb[y1:y2, x1:x2]
+
+    # Simpan gambar potongan per hari
+    nama_file_gambar = f"peta_papua_barat/hari_{page_num}.png"
+    Image.fromarray(img_crop).save(nama_file_gambar)
 
     data_hari = {
-        "halaman": page_num + 1,
         "hari_ke": page_num,
-        "ukuran_gambar": f"{pix.w}x{pix.h}",
-        "lokasi": {},
+        "gambar_crop": nama_file_gambar,
+        "perairan": {},
     }
 
-    for nama_lokasi, (rx, ry) in TITIK_PERAIRAN_RASIO.items():
-      # Konversi rasio menjadi indeks piksel yang aman di dalam batas gambar
-      x = min(int(rx * pix.w), pix.w - 1)
-      y = min(int(ry * pix.h), pix.h - 1)
-
-      rgb = img_rgb[y, x]
-      kategori = klasifikasi_warna(rgb)
-      data_hari["lokasi"][nama_lokasi] = {
-          "koordinat_piksel": [x, y],
-          "rgb": rgb.tolist(),
+    for nama_lokasi, (rx, ry) in TITIK_PERAIRAN.items():
+      rgb_val, kategori = klasifikasi_warna_area(img_crop, rx, ry)
+      data_hari["perairan"][nama_lokasi] = {
+          "rgb": rgb_val,
           "prakiraan_gelombang": kategori,
       }
 
     hasil_prakiraan.append(data_hari)
 
   output = {
-      "updated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+      "updated_at_wit": datetime.datetime.now(
+          datetime.timezone(datetime.timedelta(hours=9))
+      ).isoformat(),
       "sumber": URL_PDF,
       "data": hasil_prakiraan,
   }
 
   with open("hasil_gelombang.json", "w", encoding="utf-8") as f:
     json.dump(output, f, indent=2, ensure_ascii=False)
-  print("Berhasil menyimpan hasil_gelombang.json")
+  print("Selesai! Gambar crop dan hasil_gelombang.json berhasil dibuat.")
 
 
 if __name__ == "__main__":
