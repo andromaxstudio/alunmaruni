@@ -11,8 +11,8 @@ URL_PDF = (
     "https://bmkg.go.id"
 )
 
-# Koordinat relatif Kepala Burung Papua Barat di DALAM kotak peta gelombang
-CROP_PAPUA_BARAT = (0.76, 0.35, 0.91, 0.56)
+# Koordinat langsung wilayah Kepala Burung Papua Barat pada halaman PDF (xmin, ymin, xmax, ymax)
+CROP_PAPUA_BARAT = (0.76, 0.35, 0.90, 0.48)
 
 # Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (rx, ry)
 TITIK_PERAIRAN = {
@@ -32,56 +32,21 @@ LEGENDA_WARNA = {
 }
 
 
-def potong_kotak_peta_berwarna(img_rgb):
-  h_full, w_full, _ = img_rgb.shape
+def halaman_berisi_peta(img_rgb):
+  h, w, _ = img_rgb.shape
+  # Cek area tengah halaman (20% s/d 55% tinggi halaman) tempat peta berada
+  zona_peta = img_rgb[int(h * 0.20) : int(h * 0.55), :, :]
 
-  batas_atas = int(h_full * 0.15)
-  area_pencarian = img_rgb[batas_atas:, :, :]
+  r = zona_peta[:, :, 0].astype(int)
+  g = zona_peta[:, :, 1].astype(int)
+  b = zona_peta[:, :, 2].astype(int)
 
-  r = area_pencarian[:, :, 0].astype(int)
-  g = area_pencarian[:, :, 1].astype(int)
-  b = area_pencarian[:, :, 2].astype(int)
-
-  # Deteksi piksel berwarna laut
+  # Hitung persentase piksel berwarna laut (biru/hijau/kuning)
   warna_laut = ((b - r > 30) | (g - r > 30) | (r - b > 40)) & (
       (r + g + b) > 130
   )
+  return float(np.mean(warna_laut)) > 0.25
 
-  kepadatan_baris = np.mean(warna_laut, axis=1)
-  baris_valid = kepadatan_baris > 0.35
-
-  # Cari blok vertikal kontinu terpanjang (yaitu kotak peta, mengabaikan footer di bawah)
-  indeks_y = np.flatnonzero(baris_valid)
-  if len(indeks_y) < 80:
-    return None
-
-  # Pisahkan blok jika ada jeda baris putih lebih dari 15 piksel
-  jeda = np.flatnonzero(np.diff(indeks_y) > 15)
-  awal_blok = 0
-  blok_terbesar = (0, 0)
-
-  for idx_jeda in list(jeda) + [len(indeks_y) - 1]:
-    y_mulai = indeks_y[awal_blok]
-    y_selesai = indeks_y[idx_jeda]
-    if (y_selesai - y_mulai) > (blok_terbesar[1] - blok_terbesar[0]):
-      blok_terbesar = (y_mulai, y_selesai)
-    awal_blok = idx_jeda + 1
-
-  y1_rel, y2_rel = blok_terbesar
-  if (y2_rel - y1_rel) < 80:
-    return None
-
-  y1 = int(y1_rel) + batas_atas
-  y2 = int(y2_rel) + batas_atas
-
-  kepadatan_kolom = np.mean(warna_laut[y1_rel:y2_rel, :], axis=0)
-  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.15)
-
-  if len(kolom_peta) < 100:
-    return None
-
-  x1, x2 = int(kolom_peta.min()), int(kolom_peta.max())
-  return img_rgb[y1:y2, x1:x2]
 
 def klasifikasi_warna_area(img_crop, rx, ry):
   h, w, _ = img_crop.shape
@@ -124,27 +89,27 @@ def main():
   xmin_rel, ymin_rel, xmax_rel, ymax_rel = CROP_PAPUA_BARAT
   hari_ke = 0
 
-  # Mulai dari indeks 1 (halaman 2) untuk melewati halaman sampul berlogo BMKG
+  # Mulai dari indeks 1 (halaman 2) untuk melewati sampul PDF
   for page_num in range(1, len(doc)):
     page = doc[page_num]
-    pix = page.get_pixmap(dpi=200)
+    pix = page.get_pixmap(dpi=250)
     img_array = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
         pix.h, pix.w, pix.n
     )
     img_rgb = img_array[:, :, :3] if pix.n == 4 else img_array
 
-    peta_utama = potong_kotak_peta_berwarna(img_rgb)
-    if peta_utama is None:
+    # Pastikan halaman memuat peta gelombang berwarna
+    if not halaman_berisi_peta(img_rgb):
       continue
 
     hari_ke += 1
-    ph, pw, _ = peta_utama.shape
+    ph, pw, _ = img_rgb.shape
     x1 = int(xmin_rel * pw)
     y1 = int(ymin_rel * ph)
     x2 = int(xmax_rel * pw)
     y2 = int(ymax_rel * ph)
 
-    img_crop = peta_utama[y1:y2, x1:x2]
+    img_crop = img_rgb[y1:y2, x1:x2]
     nama_file_gambar = f"peta_papua_barat/hari_{hari_ke}.png"
     Image.fromarray(img_crop).save(nama_file_gambar)
 
