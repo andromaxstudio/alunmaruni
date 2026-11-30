@@ -15,15 +15,15 @@ def get_container_ship_indicator(wave_str: str) -> str:
     max_wave = max(numbers)
     
     if max_wave <= 0.5:
-        return "🟢 AMAN (Tenang) — Operasional sandar & bongkar muat kontainer normal."
+        return "🟢 AMAN (Tenang)"
     elif max_wave <= 1.25:
-        return "🟡 KONDUSIF (Rendah) — Aman untuk kapal kontainer, perhatikan alun saat sandar."
+        return "🟡 KONDUSIF (Rendah)"
     elif max_wave <= 2.5:
-        return "🟠 WASPADA (Sedang) — Potensi rolling pada kapal kontainer, pantau mooring & crane."
+        return "🟠 WASPADA (Sedang)"
     elif max_wave <= 4.0:
-        return "🔴 BAHAYA (Tinggi) — Berisiko tinggi untuk manuver sandar & bongkar muat kontainer."
+        return "🔴 BAHAYA (Tinggi)"
     else:
-        return "🟣 EKSTREM (Sangat Tinggi) — Tunda seluruh aktivitas pelayaran & bongkar muat."
+        return "🟣 EKSTREM (Sangat Tinggi)"
 
 def parse_from_json_payloads(payloads: list, target_code: str):
     """Mencari objek data P.AJ.01 dari paket API JSON yang ditangkap browser."""
