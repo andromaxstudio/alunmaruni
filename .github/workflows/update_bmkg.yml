@@ -29,6 +29,7 @@ jobs:
 
       - name: Commit dan Push Hasil ke GitHub
         run: |
+          git add hasil_gelombang.json cek_peta_halaman2.png
           git config --local user.email "github-actions[bot]@://github.com"
           git config --local user.name "github-actions[bot]"
           git add hasil_gelombang.json
