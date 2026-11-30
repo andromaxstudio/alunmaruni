@@ -1,14 +1,17 @@
-name: Laporan Gelombang BMKG ke WhatsApp
+name: Update Data Gelombang BMKG
 
 on:
   schedule:
-    - cron: '56 16 * * *'
-  workflow_dispatch:
+    # Berjalan otomatis setiap hari pukul 23:00 UTC (08:00 WIT)
+    - cron: '0 23 * * *'
+  workflow_dispatch: # Agar bisa dijalankan manual lewat tombol di tab Actions
+
+permissions:
+  contents: write
 
 jobs:
-  scrape-and-send:
+  scrape-bmkg:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -19,14 +22,14 @@ jobs:
           python-version: '3.11'
 
       - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          playwright install chromium
-          playwright install-deps chromium
+        run: pip install -r requirements.txt
 
-      - name: Run Scraper & Send WA
-        env:
-          FONNTE_TOKEN: ${{ secrets.FONNTE_TOKEN }}
-          WA_TARGET: ${{ secrets.WA_TARGET }}
-        run: xvfb-run --auto-servernum --server-args="-screen 0 1366x768x24" python main.py
+      - name: Jalankan Skrip Pembaca PDF
+        run: python baca_bmkg.py
+
+      - name: Commit dan Push Hasil ke GitHub
+        run: |
+          git config --local user.email "github-actions[bot]@://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add hasil_gelombang.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update data gelombang BMKG" && git push)
