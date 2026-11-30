@@ -1,5 +1,5 @@
 {
-  "updated_at_wit": "2026-12-01T01:17:34.134888+09:00",
+  "updated_at_wit": "2026-12-01T01:20:15.727171+09:00",
   "sumber": "https://bmkg.go.id",
   "data": [
     {
@@ -62,11 +62,11 @@
         },
         "Perairan_Sorong_RajaAmpat": {
           "rgb": [
-            131,
-            131,
+            255,
+            255,
             255
           ],
-          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
         },
         "Perairan_Fakfak_Kaimana": {
           "rgb": [
@@ -138,11 +138,11 @@
         },
         "Perairan_Sorong_RajaAmpat": {
           "rgb": [
-            255,
-            255,
+            109,
+            109,
             255
           ],
-          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
         },
         "Perairan_Fakfak_Kaimana": {
           "rgb": [
@@ -168,11 +168,11 @@
         },
         "Teluk_Cenderawasih_Manokwari": {
           "rgb": [
-            255,
-            255,
+            0,
+            0,
             255
           ],
-          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
         },
         "Perairan_Sorong_RajaAmpat": {
           "rgb": [
@@ -274,19 +274,19 @@
       "perairan": {
         "Perairan_Utara_Manokwari": {
           "rgb": [
-            255,
-            255,
-            255
+            50,
+            50,
+            50
           ],
-          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+          "prakiraan_gelombang": "Sangat Tinggi (4.0 - 6.0 m)"
         },
         "Teluk_Cenderawasih_Manokwari": {
           "rgb": [
-            255,
-            255,
-            255
+            50,
+            50,
+            50
           ],
-          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+          "prakiraan_gelombang": "Sangat Tinggi (4.0 - 6.0 m)"
         },
         "Perairan_Sorong_RajaAmpat": {
           "rgb": [
@@ -298,11 +298,11 @@
         },
         "Perairan_Fakfak_Kaimana": {
           "rgb": [
-            50,
-            50,
-            50
+            255,
+            255,
+            255
           ],
-          "prakiraan_gelombang": "Sangat Tinggi (4.0 - 6.0 m)"
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
         }
       }
     },
