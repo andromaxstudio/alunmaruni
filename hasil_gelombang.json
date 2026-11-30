@@ -1,6 +1,280 @@
 {
-  "updated_at_wit": "2026-12-01T01:34:07.089732+09:00",
+  "updated_at_wit": "2026-12-01T01:37:12.927046+09:00",
   "sumber": "https://bmkg.go.id",
-  "total_hari": 0,
-  "data": []
+  "total_hari": 7,
+  "data": [
+    {
+      "hari_ke": 1,
+      "halaman_pdf": 1,
+      "gambar_crop": "peta_papua_barat/hari_1.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            34,
+            139,
+            34
+          ],
+          "prakiraan_gelombang": "Rendah (0.5 - 1.25 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            0,
+            0,
+            0
+          ],
+          "prakiraan_gelombang": "Sangat Tinggi (4.0 - 6.0 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 2,
+      "halaman_pdf": 3,
+      "gambar_crop": "peta_papua_barat/hari_2.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            0,
+            0,
+            255
+          ],
+          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 3,
+      "halaman_pdf": 4,
+      "gambar_crop": "peta_papua_barat/hari_3.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 4,
+      "halaman_pdf": 5,
+      "gambar_crop": "peta_papua_barat/hari_4.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 5,
+      "halaman_pdf": 6,
+      "gambar_crop": "peta_papua_barat/hari_5.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 6,
+      "halaman_pdf": 7,
+      "gambar_crop": "peta_papua_barat/hari_6.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            132,
+            132,
+            132
+          ],
+          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+        }
+      }
+    },
+    {
+      "hari_ke": 7,
+      "halaman_pdf": 8,
+      "gambar_crop": "peta_papua_barat/hari_7.png",
+      "perairan": {
+        "Perairan_Utara_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Teluk_Cenderawasih_Manokwari": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Sorong_RajaAmpat": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Perairan_Fakfak_Kaimana": {
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    }
+  ]
 }
