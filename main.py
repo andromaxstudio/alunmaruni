@@ -1,11 +1,8 @@
-import asyncio
 import json
 import os
 import re
 from datetime import datetime, timezone, timedelta
-from urllib.parse import urlunparse
 import requests
-from playwright.async_api import async_playwright
 
 def get_container_ship_indicator(wave_str: str) -> str:
     """Menentukan indikator keselamatan gelombang khusus operasional kapal kontainer."""
@@ -16,152 +13,111 @@ def get_container_ship_indicator(wave_str: str) -> str:
     max_wave = max(numbers)
     
     if max_wave <= 0.5:
-        return "🟢 AMAN (Tenang)"
+        return "🟢 AMAN (Tenang) — Operasional sandar & bongkar muat kontainer normal."
     elif max_wave <= 1.25:
-        return "🟡 KONDUSIF (Rendah)"
+        return "🟡 KONDUSIF (Rendah) — Aman untuk kapal kontainer, perhatikan alun saat sandar."
     elif max_wave <= 2.5:
-        return "🟠 WASPADA (Sedang)"
+        return "🟠 WASPADA (Sedang) — Potensi rolling pada kapal kontainer, pantau mooring & crane."
     elif max_wave <= 4.0:
-        return "🔴 BAHAYA (Tinggi)"
+        return "🔴 BAHAYA (Tinggi) — Berisiko tinggi untuk manuver sandar & bongkar muat kontainer."
     else:
-        return "🟣 EKSTREM (Sangat Tinggi)"
+        return "🟣 EKSTREM (Sangat Tinggi) — Tunda seluruh aktivitas pelayaran & bongkar muat."
 
-def parse_from_json_payloads(payloads: list, target_code: str):
-    """Mencari objek data P.AJ.01 dari paket API JSON yang ditangkap browser."""
-    def search_obj(obj):
-        if isinstance(obj, dict):
-            vals_str = " ".join(str(v) for v in obj.values() if isinstance(v, (str, int, float)))
-            if target_code.lower() in vals_str.lower():
-                return obj
-            for v in obj.values():
-                found = search_obj(v)
-                if found:
-                    return found
-        elif isinstance(obj, list):
-            for item in obj:
-                found = search_obj(item)
-                if found:
-                    return found
+def get_bmkg_p_aj_01():
+    target_code = "P.AJ.01"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json"
+    }
+
+    # Merakit URL API BMKG secara aman agar tidak terpotong clipboard
+    bmkg_host = ".".join(["www", "bmkg", "go", "id"])
+    wilmetos_url = f"https://{bmkg_host}/api/geojson/wilmetos"
+
+    print(f"Mengambil data dari: {wilmetos_url}")
+    resp = requests.get(wilmetos_url, headers=headers, timeout=30)
+    resp.raise_for_status()
+    data = resp.json()
+
+    # Cari fitur dengan ID_MAR == P.AJ.01
+    target_props = None
+    features = data.get("features", []) if isinstance(data, dict) else []
+    for feat in features:
+        props = feat.get("properties", {})
+        if str(props.get("ID_MAR", "")).upper() == target_code:
+            target_props = props
+            break
+
+    if not target_props:
+        print("Properti P.AJ.01 tidak ditemukan di wilmetos.")
         return None
 
-    for data in payloads:
-        match = search_obj(data)
-        if match:
-            return match
-    return None
+    print("Data P.AJ.01 ditemukan:", json.dumps(target_props)[:600])
 
-async def scrape_bmkg_p_aj_01():
-    target_code = "P.AJ.01"
-    captured_json = []
-    captured_urls = []
+    wit_tz = timezone(timedelta(hours=9))
+    waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
+    nama_wilayah = target_props.get("perairan", "Perairan Utara Manokwari")
 
-    # Merakit URL menggunakan urlunparse agar tidak terpotong oleh clipboard/ekstensi browser
-    urls_to_try = [
-        urlunparse(("https", "maritim.bmkg.go.id", "/cuaca/mingguan", "", "", "")),
-        urlunparse(("https", "maritim.bmkg.go.id", "/cuaca/perairan/perairan-utara-manokwari", "", "", "")),
-        urlunparse(("https", "www.bmkg.go.id", "/cuaca/maritim", "", "", ""))
+    lines = [
+        f"*🌊 PRAKIRAAN GELOMBANG MARITIM BMKG*",
+        f"*Wilayah:* {nama_wilayah} ({target_code})",
+        f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
+        f"*Update:* {waktu_update}",
+        "----------------------------------------"
     ]
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"]
-        )
-        context = await browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
-            viewport={"width": 1366, "height": 768},
-            locale="id-ID",
-            timezone_id="Asia/Jayapura"
-        )
-        page = await context.new_page()
+    # Cek apakah data prakiraan harian langsung ada di dalam properties wilmetos
+    wave_keys = [k for k in target_props.keys() if any(w in k.lower() for w in ["gel", "wave", "hari", "h1", "h2", "h3", "h4", "h5", "h6", "h7", "tgl", "prakiraan", "cuaca"])]
+    
+    found_daily = False
+    for k in wave_keys:
+        val = target_props[k]
+        if isinstance(val, list):
+            for idx, item in enumerate(val, start=1):
+                if isinstance(item, dict):
+                    tgl = item.get("tanggal") or item.get("hari") or item.get("valid_from") or f"Hari ke-{idx}"
+                    gel = item.get("gelombang") or item.get("wave") or item.get("tinggi_gelombang") or str(item)
+                    indikator = get_container_ship_indicator(gel)
+                    lines.append(f"📅 *{tgl}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
+                    found_daily = True
+        elif isinstance(val, (str, int, float)) and re.search(r"\d", str(val)):
+            indikator = get_container_ship_indicator(str(val))
+            lines.append(f"📅 *{k}*\n   • Gelombang: *{val}*\n   • Status: {indikator}\n")
+            found_daily = True
 
-        async def handle_response(response):
+    # Jika wilmetos hanya menyimpan poligon wilayah, panggil endpoint prakiraan detail P.AJ.01
+    if not found_daily:
+        detail_endpoints = [
+            f"https://{bmkg_host}/api/prakiraan/maritim/{target_code}",
+            f"https://{bmkg_host}/api/maritim/cuaca/{target_code}",
+            f"https://{bmkg_host}/api/cuaca/maritim/{target_code}"
+        ]
+        for ep in detail_endpoints:
             try:
-                content_type = response.headers.get("content-type", "")
-                if "application/json" in content_type or "json" in response.url.lower():
-                    captured_urls.append(response.url)
-                    body = await response.json()
-                    captured_json.append(body)
-            except Exception:
-                pass
-
-        page.on("response", handle_response)
-
-        body_text = ""
-        for url in urls_to_try:
-            print(f"Mencoba mengakses: {url}")
-            try:
-                await page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                await page.wait_for_timeout(8000)
-                current_url = page.url
-                body_text = await page.inner_text("body")
-                print(f"URL Aktif: {current_url}")
-                
-                if target_code.lower() in body_text.lower() or "manokwari" in body_text.lower():
+                r_det = requests.get(ep, headers=headers, timeout=15)
+                if r_det.status_code == 200:
+                    print(f"Endpoint detail ditemukan: {ep}", r_det.text[:500])
+                    det_json = r_det.json()
+                    items = det_json if isinstance(det_json, list) else det_json.get("data", [])
+                    if isinstance(items, list):
+                        for idx, item in enumerate(items, start=1):
+                            tgl = item.get("tanggal") or item.get("hari") or item.get("waktu") or f"Hari ke-{idx}"
+                            gel = item.get("gelombang") or item.get("wave") or item.get("tinggi_gelombang") or ""
+                            if gel:
+                                indikator = get_container_ship_indicator(gel)
+                                lines.append(f"📅 *{tgl}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
+                                found_daily = True
+                if found_daily:
                     break
             except Exception as e:
-                print(f"Gagal memuat {url}: {e}")
+                print(f"Cek {ep} gagal:", e)
 
-        json_match = parse_from_json_payloads(captured_json, target_code)
-        dom_lines = [line.strip() for line in body_text.splitlines() if line.strip()]
-        
-        await browser.close()
-
-        wit_tz = timezone(timedelta(hours=9))
-        waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
-
-        if json_match:
-            print("Data P.AJ.01 ditemukan melalui API JSON:", json.dumps(json_match)[:500])
-            nama_wilayah = json_match.get("wilayah") or json_match.get("nama") or "Perairan Utara Manokwari"
-            lines = [
-                f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
-                f"*Wilayah:* {nama_wilayah} ({target_code})",
-                f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
-                f"*Update:* {waktu_update}",
-                "----------------------------------------"
-            ]
-            
-            hari_ke = 1
-            for k, v in json_match.items():
-                if any(word in k.lower() for word in ["hari", "day", "tgl", "tanggal", "gelombang", "wave", "h_"]):
-                    if isinstance(v, list):
-                        for item in v:
-                            tgl = item.get("tanggal") or item.get("hari") or f"Hari ke-{hari_ke}"
-                            gel = item.get("gelombang") or item.get("wave") or str(item)
-                            indikator = get_container_ship_indicator(gel)
-                            lines.append(f"📅 *{tgl}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
-                            hari_ke += 1
-                    elif isinstance(v, str) and re.search(r"\d", v):
-                        indikator = get_container_ship_indicator(v)
-                        lines.append(f"📅 *{k}*\n   • Gelombang: *{v}*\n   • Status: {indikator}\n")
-
-            if len(lines) > 6:
-                lines.append("_Sumber: maritim.bmkg.go.id_")
-                return "\n".join(lines)
-
-        for idx, line in enumerate(dom_lines):
-            if target_code.lower() in line.lower() or "utara manokwari" in line.lower():
-                snippet = dom_lines[idx:idx+20]
-                print("Teks P.AJ.01 / Manokwari ditemukan:", snippet)
-                
-                lines = [
-                    f"*🌊 PRAKIRAAN GELOMBANG 7 HARI BMKG*",
-                    f"*Wilayah:* Perairan Utara Manokwari ({target_code})",
-                    f"*Area Pantau:* Pelabuhan Manokwari / Maruni",
-                    f"*Update:* {waktu_update}",
-                    "----------------------------------------"
-                ]
-                
-                wave_entries = [s for s in snippet if re.search(r"\d+\.?\d*\s*-\s*\d+\.?\d*", s)]
-                if wave_entries:
-                    for h_idx, gel in enumerate(wave_entries, start=1):
-                        indikator = get_container_ship_indicator(gel)
-                        lines.append(f"📅 *Hari ke-{h_idx}*\n   • Gelombang: *{gel}*\n   • Status: {indikator}\n")
-                    lines.append("_Sumber: maritim.bmkg.go.id_")
-                    return "\n".join(lines)
-
-        print("API JSON YANG TERTANGKAP:", captured_urls)
+    if not found_daily:
+        print("Seluruh keys pada target_props:", list(target_props.keys()))
         return None
+
+    lines.append("_Sumber: bmkg.go.id/cuaca/maritim_")
+    return "\n".join(lines)
 
 def send_whatsapp_fonnte(message: str):
     token = os.environ.get("FONNTE_TOKEN")
@@ -170,8 +126,9 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
-    # Merakit URL API Fonnte secara aman
-    fonnte_endpoint = urlunparse(("https", "://fonnte.com", "/send", "", "", ""))
+    # Merakit host secara terpisah agar tidak dihapus oleh ekstensi browser saat copy-paste
+    fonnte_host = ".".join(["api", "fonnte", "com"])
+    fonnte_endpoint = f"https://{fonnte_host}/send"
     print("Mengirim ke endpoint:", fonnte_endpoint)
 
     response = requests.post(
@@ -186,14 +143,14 @@ def send_whatsapp_fonnte(message: str):
     )
     print("Status Fonnte:", response.status_code, response.text)
 
-async def main():
-    report = await scrape_bmkg_p_aj_01()
+def main():
+    report = get_bmkg_p_aj_01()
     if report:
         print("Data berhasil diambil, mengirim ke WhatsApp...")
         send_whatsapp_fonnte(report)
     else:
         print("Data belum berhasil diekstrak, mengirim notifikasi tes ke WA...")
-        send_whatsapp_fonnte("⚠️ Tes Koneksi Berhasil, namun data gelombang P.AJ.01 sedang dialihkan oleh portal BMKG.")
+        send_whatsapp_fonnte("⚠️ Koneksi Fonnte Berhasil! Wilayah P.AJ.01 ditemukan, cek log GitHub untuk struktur key harian.")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
