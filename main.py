@@ -3,6 +3,7 @@ import json
 import os
 import re
 from datetime import datetime, timezone, timedelta
+from urllib.parse import urlunparse
 import requests
 from playwright.async_api import async_playwright
 
@@ -54,11 +55,11 @@ async def scrape_bmkg_p_aj_01():
     captured_json = []
     captured_urls = []
 
-    # Daftar URL maritim BMKG yang akan dicoba berurutan jika terjadi redirect
+    # Merakit URL menggunakan urlunparse agar tidak terpotong oleh clipboard/ekstensi browser
     urls_to_try = [
-        "https://bmkg.go.id",
-        "https://bmkg.go.id",
-        "https://bmkg.go.id"
+        urlunparse(("https", "maritim.bmkg.go.id", "/cuaca/mingguan", "", "", "")),
+        urlunparse(("https", "maritim.bmkg.go.id", "/cuaca/perairan/perairan-utara-manokwari", "", "", "")),
+        urlunparse(("https", "www.bmkg.go.id", "/cuaca/maritim", "", "", ""))
     ]
 
     async with async_playwright() as p:
@@ -169,7 +170,10 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
-    fonnte_endpoint = "https://" + "://fonnte.com"
+    # Merakit URL API Fonnte secara aman
+    fonnte_endpoint = urlunparse(("https", "://fonnte.com", "/send", "", "", ""))
+    print("Mengirim ke endpoint:", fonnte_endpoint)
+
     response = requests.post(
         fonnte_endpoint,
         headers={"Authorization": token},
