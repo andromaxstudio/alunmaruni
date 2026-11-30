@@ -33,33 +33,40 @@ LEGENDA_WARNA = {
 
 
 def potong_kotak_peta_berwarna(img_rgb):
-  r = img_rgb[:, :, 0].astype(int)
-  g = img_rgb[:, :, 1].astype(int)
-  b = img_rgb[:, :, 2].astype(int)
+  h_full, w_full, _ = img_rgb.shape
 
-  # Deteksi piksel berwarna cerah (laut biru/hijau/kuning/oranye), abaikan putih & teks hitam
-  warna_peta = ((b - r > 25) | (g - r > 25) | (r - b > 35)) & (
-      (r + g + b) > 120
+  # Abaikan 25% bagian atas halaman (tempat logo & judul BMKG berada)
+  batas_atas_header = int(h_full * 0.25)
+  area_pencarian = img_rgb[batas_atas_header:, :, :]
+
+  r = area_pencarian[:, :, 0].astype(int)
+  g = area_pencarian[:, :, 1].astype(int)
+  b = area_pencarian[:, :, 2].astype(int)
+
+  # Deteksi piksel warna laut (biru, hijau toska, kuning, oranye)
+  warna_laut = ((b - r > 30) | (g - r > 30) | (r - b > 40)) & (
+      (r + g + b) > 130
   )
 
-  # Hitung kepadatan piksel berwarna per baris (y) untuk menemukan batas atas & bawah peta
-  kepadatan_baris = np.mean(warna_peta, axis=1)
-  baris_peta = np.where(kepadatan_baris > 0.15)[0]
+  # Peta Indonesia memiliki lebar warna laut minimal 35% dari lebar halaman
+  kepadatan_baris = np.mean(warna_laut, axis=1)
+  baris_peta = np.flatnonzero(kepadatan_baris > 0.35)
 
-  if len(baris_peta) < 50:
+  if len(baris_peta) < 80:
     return None
 
-  y1, y2 = int(baris_peta.min()), int(baris_peta.max())
+  y1 = int(baris_peta.min()) + batas_atas_header
+  y2 = int(baris_peta.max()) + batas_atas_header
 
-  # Hitung kepadatan piksel berwarna per kolom (x) di dalam rentang y1..y2
-  kepadatan_kolom = np.mean(warna_peta[y1:y2, :], axis=0)
-  kolom_peta = np.where(kepadatan_kolom > 0.10)[0]
+  kepadatan_kolom = np.mean(warna_laut[baris_peta.min() : baris_peta.max(), :], axis=0)
+  kolom_peta = np.flatnonzero(kepadatan_kolom > 0.15)
 
-  if len(kolom_peta) < 50:
+  if len(kolom_peta) < 100:
     return None
 
   x1, x2 = int(kolom_peta.min()), int(kolom_peta.max())
   return img_rgb[y1:y2, x1:x2]
+
 
 
 def klasifikasi_warna_area(img_crop, rx, ry):
