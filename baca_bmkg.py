@@ -1,6 +1,5 @@
 import datetime
 import glob
-import io
 import json
 import os
 import numpy as np
@@ -12,9 +11,8 @@ URL_PDF = (
     "https://bmkg.go.id"
 )
 
-# Koordinat relatif Kepala Burung Papua Barat di DALAM gambar peta gelombang asli
-# Format: (xmin, ymin, xmax, ymax) dalam rentang 0.0 s/d 1.0
-CROP_PAPUA_BARAT = (0.76, 0.35, 0.91, 0.55)
+# Koordinat relatif Kepala Burung Papua Barat di DALAM kotak peta gelombang
+CROP_PAPUA_BARAT = (0.76, 0.35, 0.91, 0.56)
 
 # Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (rx, ry)
 TITIK_PERAIRAN = {
@@ -24,7 +22,6 @@ TITIK_PERAIRAN = {
     "Perairan_Fakfak_Kaimana": (0.35, 0.85),
 }
 
-# Referensi warna RGB legenda BMKG
 LEGENDA_WARNA = {
     "Tenang (0.1 - 0.5 m)": (30, 110, 235),
     "Rendah (0.5 - 1.25 m)": (45, 225, 175),
@@ -33,6 +30,36 @@ LEGENDA_WARNA = {
     "Sangat Tinggi (4.0 - 6.0 m)": (235, 45, 45),
     "Ekstrem (> 6.0 m)": (185, 45, 215),
 }
+
+
+def potong_kotak_peta_berwarna(img_rgb):
+  r = img_rgb[:, :, 0].astype(int)
+  g = img_rgb[:, :, 1].astype(int)
+  b = img_rgb[:, :, 2].astype(int)
+
+  # Deteksi piksel berwarna cerah (laut biru/hijau/kuning/oranye), abaikan putih & teks hitam
+  warna_peta = ((b - r > 25) | (g - r > 25) | (r - b > 35)) & (
+      (r + g + b) > 120
+  )
+
+  # Hitung kepadatan piksel berwarna per baris (y) untuk menemukan batas atas & bawah peta
+  kepadatan_baris = np.mean(warna_peta, axis=1)
+  baris_peta = np.where(kepadatan_baris > 0.15)[0]
+
+  if len(baris_peta) < 50:
+    return None
+
+  y1, y2 = int(baris_peta.min()), int(baris_peta.max())
+
+  # Hitung kepadatan piksel berwarna per kolom (x) di dalam rentang y1..y2
+  kepadatan_kolom = np.mean(warna_peta[y1:y2, :], axis=0)
+  kolom_peta = np.where(kepadatan_kolom > 0.10)[0]
+
+  if len(kolom_peta) < 50:
+    return None
+
+  x1, x2 = int(kolom_peta.min()), int(kolom_peta.max())
+  return img_rgb[y1:y2, x1:x2]
 
 
 def klasifikasi_warna_area(img_crop, rx, ry):
@@ -45,7 +72,6 @@ def klasifikasi_warna_area(img_crop, rx, ry):
   piksel_laut = []
   for r, g, b in area:
     rata = (int(r) + int(g) + int(b)) / 3
-    # Abaikan piksel gelap (garis pantai/panah hitam) dan abu-abu daratan
     if rata > 60 and not (
         abs(int(r) - int(g)) < 15 and abs(int(g) - int(b)) < 15 and rata < 170
     ):
@@ -64,37 +90,7 @@ def klasifikasi_warna_area(img_crop, rx, ry):
   return rgb_rata.astype(int).tolist(), kategori_terpilih
 
 
-def ekstrak_semua_peta_dari_pdf(doc):
-  peta_ditemukan = []
-  xref_sudah_diproses = set()
-
-  for page in doc:
-    for img_info in page.get_images(full=True):
-      xref = img_info
-      if xref in xref_sudah_diproses:
-        continue
-      xref_sudah_diproses.add(xref)
-
-      base_image = doc.extract_image(xref)
-      w, h = base_image["width"], base_image["height"]
-
-      # Filter hanya gambar berukuran besar & melebar (landscape) seperti peta Indonesia
-      if w >= 500 and h >= 250 and w > h:
-        pil_img = Image.open(io.BytesIO(base_image["image"])).convert("RGB")
-        arr = np.array(pil_img)
-
-        # Pastikan gambar memiliki banyak piksel berwarna biru/hijau laut
-        biru_atau_hijau = np.sum(
-            (arr[:, :, 1] > 100) | (arr[:, :, 2] > 120)
-        ) / (w * h)
-        if biru_atau_hijau > 0.25:
-          peta_ditemukan.append(arr)
-
-  return peta_ditemukan
-
-
 def main():
-  # Siapkan folder & bersihkan file PNG lama agar tidak menumpuk
   os.makedirs("peta_papua_barat", exist_ok=True)
   for file_lama in glob.glob("peta_papua_barat/*.png"):
     os.remove(file_lama)
@@ -103,13 +99,23 @@ def main():
   response.raise_for_status()
 
   doc = pymupdf.open(stream=response.content, filetype="pdf")
-  daftar_peta = ekstrak_semua_peta_dari_pdf(doc)
-
-  print(f"Ditemukan {len(daftar_peta)} gambar peta gelombang di dalam PDF.")
   hasil_prakiraan = []
   xmin_rel, ymin_rel, xmax_rel, ymax_rel = CROP_PAPUA_BARAT
+  hari_ke = 0
 
-  for idx, peta_utama in enumerate(daftar_peta, start=1):
+  for page_num in range(len(doc)):
+    page = doc[page_num]
+    pix = page.get_pixmap(dpi=200)
+    img_array = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
+        pix.h, pix.w, pix.n
+    )
+    img_rgb = img_array[:, :, :3] if pix.n == 4 else img_array
+
+    peta_utama = potong_kotak_peta_berwarna(img_rgb)
+    if peta_utama is None:
+      continue
+
+    hari_ke += 1
     ph, pw, _ = peta_utama.shape
     x1 = int(xmin_rel * pw)
     y1 = int(ymin_rel * ph)
@@ -117,11 +123,12 @@ def main():
     y2 = int(ymax_rel * ph)
 
     img_crop = peta_utama[y1:y2, x1:x2]
-    nama_file_gambar = f"peta_papua_barat/hari_{idx}.png"
+    nama_file_gambar = f"peta_papua_barat/hari_{hari_ke}.png"
     Image.fromarray(img_crop).save(nama_file_gambar)
 
     data_hari = {
-        "hari_ke": idx,
+        "hari_ke": hari_ke,
+        "halaman_pdf": page_num + 1,
         "gambar_crop": nama_file_gambar,
         "perairan": {},
     }
@@ -140,13 +147,13 @@ def main():
           datetime.timezone(datetime.timedelta(hours=9))
       ).isoformat(),
       "sumber": URL_PDF,
-      "total_hari": len(daftar_peta),
+      "total_hari": hari_ke,
       "data": hasil_prakiraan,
   }
 
   with open("hasil_gelombang.json", "w", encoding="utf-8") as f:
     json.dump(output, f, indent=2, ensure_ascii=False)
-  print("Selesai! Gambar crop bersih dan hasil_gelombang.json diperbarui.")
+  print(f"Selesai! Berhasil memproses {hari_ke} peta harian.")
 
 
 if __name__ == "__main__":
