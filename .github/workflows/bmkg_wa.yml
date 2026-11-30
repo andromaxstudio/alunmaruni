@@ -1,10 +1,9 @@
-name: Laporan Gelombang Maruni
+name: Laporan Gelombang BMKG ke WhatsApp
 
 on:
   schedule:
-    # Pukul 22:00 UTC = Pukul 07:00 WIT (Asia/Jayapura)
     - cron: '56 16 * * *'
-  workflow_dispatch: # Memungkinkan dijalankan manual kapan saja lewat tab Actions
+  workflow_dispatch:
 
 jobs:
   scrape-and-send:
@@ -30,4 +29,4 @@ jobs:
         env:
           FONNTE_TOKEN: ${{ secrets.FONNTE_TOKEN }}
           WA_TARGET: ${{ secrets.WA_TARGET }}
-        run: python main.py
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1366x768x24" python main.py
