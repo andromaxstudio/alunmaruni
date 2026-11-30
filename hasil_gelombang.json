@@ -1,0 +1,393 @@
+{
+  "updated_at_utc": "2026-11-30T16:06:20.534239+00:00",
+  "sumber": "https://bmkg.go.id",
+  "data": [
+    {
+      "halaman": 2,
+      "hari_ke": 1,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 3,
+      "hari_ke": 2,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            67,
+            67,
+            255
+          ],
+          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 4,
+      "hari_ke": 3,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 5,
+      "hari_ke": 4,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            0,
+            0,
+            255
+          ],
+          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            238,
+            238,
+            255
+          ],
+          "prakiraan_gelombang": "Rendah (0.5 - 1.25 m)"
+        }
+      }
+    },
+    {
+      "halaman": 6,
+      "hari_ke": 5,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            165,
+            165,
+            255
+          ],
+          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            0,
+            0,
+            255
+          ],
+          "prakiraan_gelombang": "Ekstrem (> 6.0 m)"
+        }
+      }
+    },
+    {
+      "halaman": 7,
+      "hari_ke": 6,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 8,
+      "hari_ke": 7,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 9,
+      "hari_ke": 8,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            50,
+            50,
+            50
+          ],
+          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            50,
+            50,
+            50
+          ],
+          "prakiraan_gelombang": "Tenang (0.1 - 0.5 m)"
+        }
+      }
+    },
+    {
+      "halaman": 10,
+      "hari_ke": 9,
+      "ukuran_gambar": "834x1250",
+      "lokasi": {
+        "Perairan_Manokwari": {
+          "koordinat_piksel": [
+            696,
+            550
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Laut_Natuna_Utara": {
+          "koordinat_piksel": [
+            233,
+            425
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        },
+        "Selat_Sunda": {
+          "koordinat_piksel": [
+            241,
+            725
+          ],
+          "rgb": [
+            255,
+            255,
+            255
+          ],
+          "prakiraan_gelombang": "Sedang (1.25 - 2.5 m)"
+        }
+      }
+    }
+  ]
+}
