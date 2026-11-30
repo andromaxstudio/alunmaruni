@@ -10,10 +10,10 @@ URL_PDF = (
     "https://bmkg.go.id"
 )
 
-# Area crop khusus wilayah Kepala Burung Papua Barat (xmin, ymin, xmax, ymax)
-CROP_PAPUA_BARAT = (0.78, 0.36, 0.90, 0.49)
+# Koordinat relatif di DALAM kotak peta Indonesia (xmin, ymin, xmax, ymax)
+CROP_PAPUA_BARAT = (0.76, 0.38, 0.91, 0.58)
 
-# Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (0.0 s/d 1.0)
+# Titik koordinat relatif di DALAM gambar hasil crop Papua Barat (rx, ry)
 TITIK_PERAIRAN = {
     "Perairan_Utara_Manokwari": (0.75, 0.25),
     "Teluk_Cenderawasih_Manokwari": (0.88, 0.55),
@@ -21,15 +21,33 @@ TITIK_PERAIRAN = {
     "Perairan_Fakfak_Kaimana": (0.35, 0.85),
 }
 
-# Referensi warna RGB legenda BMKG
+# Referensi warna RGB legenda BMKG menggunakan tuple biasa agar aman saat disalin
 LEGENDA_WARNA = {
-    "Tenang (0.1 - 0.5 m)": np.array([20, 110, 230]),  # Biru
-    "Rendah (0.5 - 1.25 m)": np.array([20, 235, 175]),  # Hijau toska
-    "Sedang (1.25 - 2.5 m)": np.array([250, 230, 30]),  # Kuning
-    "Tinggi (2.5 - 4.0 m)": np.array([250, 140, 20]),  # Oranye
-    "Sangat Tinggi (4.0 - 6.0 m)": np.array([235, 35, 35]),  # Merah
-    "Ekstrem (> 6.0 m)": np.array([180, 30, 200]),  # Ungu
+    "Tenang (0.1 - 0.5 m)": (30, 110, 235),
+    "Rendah (0.5 - 1.25 m)": (45, 225, 175),
+    "Sedang (1.25 - 2.5 m)": (245, 235, 45),
+    "Tinggi (2.5 - 4.0 m)": (245, 145, 35),
+    "Sangat Tinggi (4.0 - 6.0 m)": (235, 45, 45),
+    "Ekstrem (> 6.0 m)": (185, 45, 215),
 }
+
+
+def deteksi_kotak_peta(img_rgb):
+  # Cari piksel yang bukan putih bersih (RGB < 245) untuk membuang margin kertas
+  non_putih = np.any(img_rgb < 245, axis=2)
+
+  # Fokus ke bagian tengah halaman (antara 18% s/d 65% tinggi halaman) tempat peta berada
+  h, w = non_putih.shape
+  mask_tengah = np.zeros_like(non_putih)
+  mask_tengah[int(h * 0.18) : int(h * 0.65), :] = non_putih[
+      int(h * 0.18) : int(h * 0.65), :
+  ]
+
+  baris, kolom = np.where(mask_tengah)
+  if len(baris) == 0:
+    return 0, 0, w, h
+
+  return int(kolom.min()), int(baris.min()), int(kolom.max()), int(baris.max())
 
 
 def klasifikasi_warna_area(img_crop, rx, ry):
@@ -37,22 +55,23 @@ def klasifikasi_warna_area(img_crop, rx, ry):
   cx = min(max(int(rx * w), 2), w - 3)
   cy = min(max(int(ry * h), 2), h - 3)
 
-  # Ambil area kotak 5x5 piksel di sekitar titik agar tidak terkena garis panah hitam
   area = img_crop[cy - 2 : cy + 3, cx - 2 : cx + 3].reshape(-1, 3)
 
-  # Abaikan piksel gelap (garis pantai/panah hitam) dan abu-abu daratan
-  piksel_laut = [
-      p
-      for p in area
-      if np.mean(p) > 60
-      and not (abs(int(p[0]) - int(p[2])) < 15 and int(p[0]) < 160)
-  ]
+  piksel_laut = []
+  for r, g, b in area:
+    rata = (int(r) + int(g) + int(b)) / 3
+    # Abaikan garis hitam (< 60) dan warna abu-abu daratan (selisih R,G,B kecil)
+    if rata > 60 and not (
+        abs(int(r) - int(g)) < 15 and abs(int(g) - int(b)) < 15 and rata < 170
+    ):
+      piksel_laut.append((r, g, b))
+
   rgb_rata = np.median(piksel_laut if piksel_laut else area, axis=0)
 
   jarak_terdekat = float("inf")
   kategori_terpilih = "Tidak Diketahui"
   for kategori, rgb_ref in LEGENDA_WARNA.items():
-    jarak = np.linalg.norm(rgb_rata - rgb_ref)
+    jarak = np.linalg.norm(rgb_rata - np.array(rgb_ref))
     if jarak < jarak_terdekat:
       jarak_terdekat = jarak
       kategori_terpilih = kategori
@@ -68,6 +87,8 @@ def main():
   doc = pymupdf.open(stream=response.content, filetype="pdf")
   hasil_prakiraan = []
 
+  xmin_rel, ymin_rel, xmax_rel, ymax_rel = CROP_PAPUA_BARAT
+
   for page_num in range(1, len(doc)):
     page = doc[page_num]
     pix = page.get_pixmap(dpi=250)
@@ -76,15 +97,23 @@ def main():
     )
     img_rgb = img_array[:, :, :3] if pix.n == 4 else img_array
 
-    # Hitung batas piksel untuk crop wilayah Kepala Burung Papua Barat
-    x1 = int(CROP_PAPUA_BARAT[0] * pix.w)
-    y1 = int(CROP_PAPUA_BARAT[1] * pix.h)
-    x2 = int(CROP_PAPUA_BARAT[2] * pix.w)
-    y2 = int(CROP_PAPUA_BARAT[3] * pix.h)
+    # 1. Potong dulu area kotak peta utamanya agar bebas margin putih
+    px1, py1, px2, py2 = deteksi_kotak_peta(img_rgb)
+    peta_utama = img_rgb[py1:py2, px1:px2]
 
-    img_crop = img_rgb[y1:y2, x1:x2]
+    # Simpan peta penuh halaman 2 sekali saja sebagai referensi visual
+    if page_num == 1:
+      Image.fromarray(peta_utama).save("peta_papua_barat/referensi_penuh.png")
 
-    # Simpan gambar potongan per hari
+    # 2. Potong bagian Kepala Burung Papua Barat dari dalam peta utama
+    ph, pw, _ = peta_utama.shape
+    x1 = int(xmin_rel * pw)
+    y1 = int(ymin_rel * ph)
+    x2 = int(xmax_rel * pw)
+    y2 = int(ymax_rel * ph)
+
+    img_crop = peta_utama[y1:y2, x1:x2]
+
     nama_file_gambar = f"peta_papua_barat/hari_{page_num}.png"
     Image.fromarray(img_crop).save(nama_file_gambar)
 
@@ -113,7 +142,7 @@ def main():
 
   with open("hasil_gelombang.json", "w", encoding="utf-8") as f:
     json.dump(output, f, indent=2, ensure_ascii=False)
-  print("Selesai! Gambar crop dan hasil_gelombang.json berhasil dibuat.")
+  print("Selesai! Peta penuh, crop Papua Barat, dan JSON berhasil diperbarui.")
 
 
 if __name__ == "__main__":
