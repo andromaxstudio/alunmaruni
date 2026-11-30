@@ -1,9 +1,9 @@
-name: Laporan Gelombang BMKG ke WhatsApp
+name: Laporan Gelombang Maruni
 
 on:
   schedule:
     # Pukul 22:00 UTC = Pukul 07:00 WIT (Asia/Jayapura)
-    - cron: '0 22 * * *'
+    - cron: '56 16 * * *'
   workflow_dispatch: # Memungkinkan dijalankan manual kapan saja lewat tab Actions
 
 jobs:
