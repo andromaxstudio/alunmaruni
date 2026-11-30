@@ -14,26 +14,37 @@ def get_container_ship_indicator(wave_str: str) -> str:
     max_wave = max(numbers)
     
     if max_wave <= 0.5:
-        return "🟢 AMAN (Tenang) — Operasional sandar & bongkar muat kontainer normal."
+        return "🟢 AMAN (Tenang)"
     elif max_wave <= 1.25:
-        return "🟡 KONDUSIF (Rendah) — Aman untuk kapal kontainer, perhatikan alun saat sandar."
+        return "🟡 KONDUSIF (Rendah)"
     elif max_wave <= 2.5:
-        return "🟠 WASPADA (Sedang) — Potensi rolling pada kapal kontainer, pantau mooring & crane."
+        return "🟠 WASPADA (Sedang)"
     elif max_wave <= 4.0:
-        return "🔴 BAHAYA (Tinggi) — Berisiko tinggi untuk manuver sandar & bongkar muat kontainer."
+        return "🔴 BAHAYA (Tinggi)"
     else:
-        return "🟣 EKSTREM (Sangat Tinggi) — Tunda seluruh aktivitas pelayaran & bongkar muat."
+        return "🟣 EKSTREM (Sangat Tinggi)"
 
 async def scrape_bmkg_p_aj_01():
     url = "https://bmkg.go.id"
     target_code = "P.AJ.01"
     
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
-        page = await browser.new_page()
+        browser = await p.chromium.launch(
+            headless=True,
+            args=["--no-sandbox", "--disable-dev-shm-usage"]
+        )
+        context = await browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+        )
+        page = await context.new_page()
         
-        await page.goto(url, wait_until="networkidle", timeout=60000)
-        await page.wait_for_selector("table", timeout=30000)
+        print("Membuka halaman BMKG Maritim...")
+        # Gunakan domcontentloaded agar tidak menunggu koneksi background yang terus berjalan
+        await page.goto(url, wait_until="domcontentloaded", timeout=90000)
+        
+        # Menunggu tabel data muncul di halaman
+        await page.wait_for_selector("table", timeout=60000)
+        await page.wait_for_timeout(3000)  # Beri jeda 3 detik agar isi sel tabel terisi penuh
         
         headers = await page.locator("table thead th").all_inner_texts()
         headers = [h.strip() for h in headers if h.strip()]
@@ -51,6 +62,7 @@ async def scrape_bmkg_p_aj_01():
         await browser.close()
         
         if not target_row:
+            print(f"Kode {target_code} tidak ditemukan.")
             return None
 
         kode_wilayah = target_row[0]
@@ -102,6 +114,7 @@ def send_whatsapp_fonnte(message: str):
 async def main():
     report = await scrape_bmkg_p_aj_01()
     if report:
+        print("Data berhasil diambil, mengirim ke WhatsApp...")
         send_whatsapp_fonnte(report)
     else:
         send_whatsapp_fonnte("⚠️ Gagal mengambil data gelombang P.AJ.01 dari BMKG Maritim hari ini.")
