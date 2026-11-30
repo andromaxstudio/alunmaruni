@@ -4,7 +4,19 @@ import re
 from datetime import datetime, timezone, timedelta
 import requests
 from playwright.async_api import async_playwright
-from playwright_stealth import stealth_async
+
+try:
+    from playwright_stealth import Stealth
+    async def apply_stealth(page):
+        await Stealth().apply_stealth_async(page)
+except ImportError:
+    try:
+        from playwright_stealth import stealth_async
+        async def apply_stealth(page):
+            await stealth_async(page)
+    except ImportError:
+        async def apply_stealth(page):
+            pass
 
 def get_container_ship_indicator(wave_str: str) -> str:
     """Menentukan indikator keselamatan gelombang khusus operasional kapal kontainer."""
@@ -33,7 +45,6 @@ async def scrape_bmkg_mingguan_p_aj_01():
     url = f"https://{maritim_host}/cuaca/mingguan"
 
     async with async_playwright() as p:
-        # Menggunakan headless=False di dalam xvfb-run agar lolos verifikasi Cloudflare
         browser = await p.chromium.launch(
             headless=False,
             args=[
@@ -50,7 +61,7 @@ async def scrape_bmkg_mingguan_p_aj_01():
             timezone_id="Asia/Jayapura"
         )
         page = await context.new_page()
-        await stealth_async(page)
+        await apply_stealth(page)
 
         print(f"Membuka halaman mingguan: {url}")
         await page.goto(url, wait_until="domcontentloaded", timeout=90000)
@@ -105,7 +116,6 @@ async def scrape_bmkg_mingguan_p_aj_01():
         wit_tz = timezone(timedelta(hours=9))
         waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
 
-        # Pasangkan 7 kolom gelombang dengan 7 header tanggal
         wave_values = [c.replace("\n", " ") for c in cells if re.search(r"\d+[.,]?\d*", c) and target_code.lower() not in c.lower()]
         date_headers = [h for h in headers if re.search(r"\d", h)]
 
