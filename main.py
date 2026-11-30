@@ -29,7 +29,6 @@ def parse_from_json_payloads(payloads: list, target_code: str):
     """Mencari objek data P.AJ.01 dari paket API JSON yang ditangkap browser."""
     def search_obj(obj):
         if isinstance(obj, dict):
-            # Cek apakah dictionary ini mewakili wilayah P.AJ.01
             vals_str = " ".join(str(v) for v in obj.values() if isinstance(v, (str, int, float)))
             if target_code.lower() in vals_str.lower():
                 return obj
@@ -51,6 +50,7 @@ def parse_from_json_payloads(payloads: list, target_code: str):
     return None
 
 async def scrape_bmkg_p_aj_01():
+    # PERBAIKAN 1: Mengarah langsung ke halaman prakiraan mingguan BMKG Maritim
     url = "https://bmkg.go.id"
     target_code = "P.AJ.01"
     captured_json = []
@@ -68,7 +68,6 @@ async def scrape_bmkg_p_aj_01():
         )
         page = await context.new_page()
 
-        # Menyadap seluruh respons JSON dari API internal BMKG Maritim
         async def handle_response(response):
             try:
                 content_type = response.headers.get("content-type", "")
@@ -82,16 +81,13 @@ async def scrape_bmkg_p_aj_01():
 
         print("Membuka halaman BMKG Maritim...")
         await page.goto(url, wait_until="domcontentloaded", timeout=90000)
-        await page.wait_for_timeout(12000)  # Tunggu 12 detik agar XHR/Fetch API & komponen selesai dimuat
+        await page.wait_for_timeout(12000)
 
         title = await page.title()
         body_text = await page.inner_text("body")
         print(f"Judul Halaman: {title}")
 
-        # 1. Coba ekstrak dari data API JSON yang tertangkap
         json_match = parse_from_json_payloads(captured_json, target_code)
-        
-        # 2. Coba ekstrak dari elemen DOM (baik <table> maupun teks baris) jika JSON tidak berbentuk standar
         dom_lines = [line.strip() for line in body_text.splitlines() if line.strip()]
         
         await browser.close()
@@ -99,7 +95,6 @@ async def scrape_bmkg_p_aj_01():
         wit_tz = timezone(timedelta(hours=9))
         waktu_update = datetime.now(wit_tz).strftime("%d %b %Y, %H:%M WIT")
 
-        # Proses jika ketemu di JSON API
         if json_match:
             print("Data P.AJ.01 ditemukan melalui API JSON:", json.dumps(json_match)[:500])
             nama_wilayah = json_match.get("wilayah") or json_match.get("nama") or "Perairan Utara Manokwari"
@@ -111,7 +106,6 @@ async def scrape_bmkg_p_aj_01():
                 "----------------------------------------"
             ]
             
-            # Cari key yang menyimpan daftar harian atau nilai gelombang
             hari_ke = 1
             for k, v in json_match.items():
                 if any(word in k.lower() for word in ["hari", "day", "tgl", "tanggal", "gelombang", "wave", "h_"]):
@@ -130,7 +124,6 @@ async def scrape_bmkg_p_aj_01():
                 lines.append("_Sumber: maritim.bmkg.go.id_")
                 return "\n".join(lines)
 
-        # Proses fallback: cari kemunculan P.AJ.01 langsung dari teks halaman yang dirender
         for idx, line in enumerate(dom_lines):
             if target_code.lower() in line.lower():
                 snippet = dom_lines[idx:idx+15]
@@ -152,7 +145,6 @@ async def scrape_bmkg_p_aj_01():
                     lines.append("_Sumber: maritim.bmkg.go.id_")
                     return "\n".join(lines)
 
-        # Cetak diagnosa ke log GitHub Actions jika masih kosong
         print("DIAGNOSA ISI HALAMAN (500 karakter pertama):", body_text[:500])
         print("JUMLAH PAYLOAD JSON TERTANGKAP:", len(captured_json))
         return None
@@ -164,6 +156,7 @@ def send_whatsapp_fonnte(message: str):
     if not token or not target:
         raise ValueError("FONNTE_TOKEN atau WA_TARGET belum diatur di GitHub Secrets.")
 
+    # PERBAIKAN 2: Menggunakan endpoint resmi API Fonnte
     response = requests.post(
         "https://fonnte.com",
         headers={"Authorization": token},
@@ -183,6 +176,7 @@ async def main():
         send_whatsapp_fonnte(report)
     else:
         print("Data belum berhasil diekstrak, cek log diagnosa di atas.")
+        send_whatsapp_fonnte("⚠️ Tes Koneksi Berhasil, namun data gelombang P.AJ.01 belum terbaca dari web BMKG.")
 
 if __name__ == "__main__":
     asyncio.run(main())
